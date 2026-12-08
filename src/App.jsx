@@ -17,6 +17,7 @@ const ExecutiveDirectory = React.lazy(() => import('./pages/public/ExecutiveDire
 const VerifyCertificate = React.lazy(() => import('./pages/public/VerifyCertificate'));
 
 const StudentRegister = React.lazy(() => import('./pages/student/Register'));
+const StudentLogin = React.lazy(() => import('./pages/student/Login'));
 const PendingVerification = React.lazy(() => import('./pages/student/PendingVerification'));
 const StudentDashboard = React.lazy(() => import('./pages/student/Dashboard'));
 const Timetable = React.lazy(() => import('./pages/student/Timetable'));
@@ -102,6 +103,7 @@ function App() {
       <Route path="/verify/:code" element={<VerifyCertificate />} />
 
       <Route path="/student/register" element={<StudentRegister />} />
+      <Route path="/student/login" element={<StudentLogin />} />
       <Route path="/student/pending-verification" element={<PendingVerification />} />
 
       <Route
