@@ -52,6 +52,7 @@ const AdminComplaints = React.lazy(() => import('./pages/admin/ComplaintsInbox')
 const AdminClassLinks = React.lazy(() => import('./pages/admin/ClassLinksManager'));
 const AdminModerators = React.lazy(() => import('./pages/admin/Moderators'));
 const AdminUsers = React.lazy(() => import('./pages/admin/Users'));
+const AdminStudentRoster = React.lazy(() => import('./pages/admin/StudentRoster'));
 const AdminMaterials = React.lazy(() => import('./pages/admin/Materials'));
 const AdminCohortTeam = React.lazy(() => import('./pages/admin/CohortTeam'));
 
@@ -124,6 +125,7 @@ function App() {
 
           <Route element={<AdminOnly permission="academics" />}>
             <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/student-roster" element={<AdminStudentRoster />} />
             <Route path="/admin/verify-students" element={<AdminVerifyStudents />} />
             <Route path="/admin/review-outsiders" element={<AdminReviewOutsiders />} />
           </Route>

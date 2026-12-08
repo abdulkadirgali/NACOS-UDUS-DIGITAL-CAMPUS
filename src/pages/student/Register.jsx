@@ -10,6 +10,9 @@ export function friendlySignupError(message) {
   if (/admission number is already registered/i.test(message)) {
     return 'This admission number is already registered.';
   }
+  if (/student details do not match the roster/i.test(message)) {
+    return 'Your details could not be verified. Check your admission number and name, or contact an administrator.';
+  }
   if (/valid UDUS admission number/i.test(message)) {
     return 'Invalid UDUS admission number (e.g., 2512106001).';
   }
@@ -17,7 +20,7 @@ export function friendlySignupError(message) {
     return 'An account with this email already exists. Try signing in instead.';
   }
   if (/database error saving new user/i.test(message)) {
-    return 'We could not create your account. Check that your admission number is valid and not already registered.';
+    return 'We could not create your account. Check your admission number and name, or contact an administrator.';
   }
   return message;
 }
@@ -54,22 +57,26 @@ export default function StudentRegister() {
     setMessage(null);
 
     // Department, entry year and level are derived server-side from the admission number.
-    const { data, error } = await signUp(form.email.trim(), form.password, form.full_name.trim(), {
-      admission_number: form.admission_number,
-    });
-
-    setLoading(false);
-    if (error) {
-      setMessage({ type: 'error', text: friendlySignupError(error.message) });
-      return;
-    }
-    if (data?.session) {
-      navigate('/student/pending-verification', { replace: true });
-    } else {
-      setMessage({
-        type: 'success',
-        text: 'Account created! Check your email to confirm your address, then sign in. An admin will verify your admission number.',
+    try {
+      const { data, error } = await signUp(form.email.trim(), form.password, form.full_name.trim(), {
+        admission_number: form.admission_number,
       });
+      if (error) {
+        setMessage({ type: 'error', text: friendlySignupError(error.message) });
+        return;
+      }
+      if (data?.session) {
+        navigate('/student/pending-verification', { replace: true });
+      } else {
+        setMessage({
+          type: 'success',
+          text: 'Account created! Check your email to confirm your address, then sign in.',
+        });
+      }
+    } catch {
+      setMessage({ type: 'error', text: 'Could not reach the server. Check your connection and try again.' });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -95,7 +102,7 @@ export default function StudentRegister() {
             <h2 className="font-bold text-dark-900 dark:text-white text-xl">Student Registration</h2>
           </div>
           <p className="text-dark-600 dark:text-dark-300 mb-6 text-sm">
-            NACOS UDUS students only. Valid admission numbers: 12101, 12106, 12107.
+            Enter your exact admission number and the name on the student roster.
           </p>
           {message && <Alert type={message.type} className="mb-6">{message.text}</Alert>}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -138,7 +145,7 @@ export default function StudentRegister() {
               disabled={loading}
               className="btn-primary w-full disabled:opacity-60"
             >
-              {loading ? 'Creating account...' : 'Register & Await Verification'}
+              {loading ? 'Creating account...' : 'Create account'}
             </button>
           </form>
           <div className="mt-6 text-center text-sm text-dark-600 dark:text-dark-300">

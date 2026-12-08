@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Search, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useRBAC } from '../../hooks/useRBAC';
+import { useAuth } from '../../contexts/AuthContext';
 import { DEPARTMENTS, LEVELS } from '../../lib/constants';
 import Alert from '../../components/common/Alert';
 
@@ -154,6 +155,7 @@ function EditDialog({ user, isSuperAdmin, onClose, onSaved }) {
 
 export default function Users() {
   const { isSuperAdmin } = useRBAC();
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -164,6 +166,7 @@ export default function Users() {
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [busyId, setBusyId] = useState(null);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -207,6 +210,44 @@ export default function Users() {
     setUsers((prev) => prev.map((u) => (u.id === row.id ? row : u)));
     setEditing(null);
     setNotice(message);
+  };
+
+  const toggleSuspension = async (target) => {
+    const restoring = target.status === 'suspended';
+    const action = restoring ? 'restore' : 'suspend';
+    if (!window.confirm(`${restoring ? 'Restore' : 'Suspend'} ${target.full_name}'s account?`)) return;
+    setError('');
+    setNotice('');
+    setBusyId(target.id);
+    const { data, error: updateError } = await supabase.from('profiles')
+      .update({ status: restoring ? 'active' : 'suspended' })
+      .eq('id', target.id)
+      .select()
+      .maybeSingle();
+    setBusyId(null);
+    if (updateError || !data || data.status !== (restoring ? 'active' : 'suspended')) {
+      setError(updateError?.message || `Could not ${action} this account.`);
+      return;
+    }
+    setNotice(`Account ${restoring ? 'restored' : 'suspended'}.`);
+    load();
+  };
+
+  const deleteAccount = async (target) => {
+    if (!window.confirm(`Permanently delete ${target.full_name}'s login and private account records? Shared content remains without attribution. Their roster entry will remain.`)) return;
+    if (window.prompt('Type DELETE to permanently delete this account.') !== 'DELETE') return;
+    setError('');
+    setNotice('');
+    setBusyId(target.id);
+    const { error: deleteError } = await supabase.rpc('delete_user_account', { p_user_id: target.id });
+    setBusyId(null);
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+    setNotice('Account permanently deleted. The student can register again if their roster entry remains.');
+    if (users.length === 1 && page > 0) setPage(page - 1);
+    else load();
   };
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -288,6 +329,22 @@ export default function Users() {
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
+                  {u.id !== currentUser?.id && u.role_type !== 'super_admin' && (
+                    <>
+                      {['active', 'suspended'].includes(u.status) && (
+                        <button type="button" disabled={busyId === u.id} onClick={() => toggleSuspension(u)}
+                          className="px-2 py-2 text-sm text-dark-600 dark:text-dark-300 hover:text-nacos-emerald disabled:opacity-50">
+                          {u.status === 'suspended' ? 'Restore' : 'Suspend'}
+                        </button>
+                      )}
+                      {isSuperAdmin && (
+                        <button type="button" disabled={busyId === u.id} onClick={() => deleteAccount(u)}
+                          className="px-2 py-2 text-sm text-red-600 dark:text-red-400 hover:underline disabled:opacity-50">
+                          Delete
+                        </button>
+                      )}
+                    </>
+                  )}
                 </td>
               </tr>
             ))}

@@ -65,6 +65,7 @@ export function getNavSections(rbac) {
   const admin = [];
   if (rbac.canVerifyStudents) {
     admin.push({ path: '/admin/users', label: 'All Users', icon: UsersRound });
+    admin.push({ path: '/admin/student-roster', label: 'Student Roster', icon: Users });
     admin.push({ path: '/admin/verify-students', label: 'Verify Students', icon: ShieldCheck });
     admin.push({ path: '/admin/review-outsiders', label: 'Review Outsiders', icon: ShieldAlert });
   }

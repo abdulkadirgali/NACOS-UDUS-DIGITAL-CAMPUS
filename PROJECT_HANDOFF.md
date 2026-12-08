@@ -12,11 +12,11 @@
 
 ### NACOS UDUS Students (Student Portal & Campus Tools)
 - **Departments:** Computer Science (`12101`), Software Engineering (`12106`), Cybersecurity (`12107`)
-- **Registration:** `/student/register` — collects Full Name, Email, Password, UDUS Admission Number
+- **Registration:** `/student/register` — collects Full Name, Email, Password, UDUS Admission Number; verifies the name and exact number against the administrator's roster
 - **Admission Number Regex:** `^\d{2}(12101|12106|12107)\d{3}$` (e.g., `2512106001`)
 - **Auto-extracted:** `entry_year` (first 2 digits), `department` (digits 3–5)
-- **Default Status:** `pending` — cannot access private student tools until verified by admin/director
-- **Pending Page:** `/student/pending-verification` — clean verification status page
+- **New student status:** matching roster entries are activated automatically; non-matching registrations are rejected. Email confirmation still follows the Supabase Auth configuration.
+- **Existing pending accounts:** adding a matching roster entry activates them. Other pending accounts remain in the verification queue and cannot use private student tools.
 
 ### External Academy Learners ("Outsiders")
 - **Application:** `/academy/apply` — completely separate public form outside student login flow
@@ -93,7 +93,8 @@
 5. Run `supabase/migrations/0003_staff_tools.sql` — RPCs for class representatives and the complaints inbox
 6. Run `supabase/migrations/0004_cohort_tools.sql` — shared cohort timetable, cohort delegates, uploaded materials (private `materials` storage bucket, 10 MB per file) and the admin user-editing rules
 7. After testing in a disposable Supabase project, run `supabase/migrations/0005_staff_and_material_access.sql` — require active staff profiles and restrict material access to the student's cohort (plus all-level materials). Authorized academic staff and cohort editors retain their assigned access.
-8. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
+8. Test `supabase/migrations/0006_student_roster.sql` in a disposable Supabase project, then apply it after 0005. The roster starts empty: new student registrations will be rejected until their records are added in `/admin/student-roster`.
+9. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
 
 Uploaded files use `{department}/{level}/{uuid}-{filename}` paths. Resource rows with
 no level can be shared across levels in the same department; department must be set.
@@ -107,6 +108,7 @@ engine and simulated Auth/Storage schemas. It does not test the hosted Supabase 
 | Page | Who |
 |---|---|
 | `/admin/users` (list, search, filter, edit any user) | Super Admin, Software Director, Academic Director |
+| `/admin/student-roster` (add or remove admission numbers and full names) | Super Admin, Software Director, Academic Director |
 | `/admin/verify-students`, `/admin/review-outsiders` | Super Admin, Software Director, Academic Director |
 | `/timetable` (edit slots; everyone else sees it read-only) | Super Admin, the cohort's class rep, and anyone the rep assigns via Cohort Team |
 | `/admin/materials` (Drive/web links or file uploads, per cohort) | Same editors as the timetable, plus Software/Academic Directors (any cohort) |
@@ -118,6 +120,13 @@ engine and simulated Auth/Storage schemas. It does not test the hosted Supabase 
 | `/admin/executives`, `/admin/feature-flags`, `/admin/audit-logs` | Super Admin |
 
 Password reset needs the Supabase **Site URL / Redirect URLs** (Authentication → URL Configuration) to include `/reset-password` on your domain.
+
+### Student roster and account removal
+- Paste one student per line as `admission_number, full name`, up to 500 per submission. Admission numbers must match exactly. Name matching ignores case and punctuation and permits one edit for names of 5–7 characters or two for longer names. The profile uses the roster name.
+- The roster match alone does **not** prove identity: someone who knows another student's name and admission number could claim that account. Email confirmation verifies access to the supplied email, not that it belongs to the student.
+- Removing a roster entry suspends the associated active account. Adding it again does not restore a suspended account; an administrator must restore it deliberately. Existing signed file URLs may remain usable until they expire.
+- `/admin/users` supports suspension and restoration. Only a Super Admin can permanently delete a login and its private account records; shared content remains without attribution. The roster entry remains, allowing a new registration.
+- Deletion is blocked if the account owns Storage files. Transfer ownership or remove those files through the supported Storage API before retrying. Test deletion on a disposable Supabase project first: hosted Auth and Storage were not exercised by the local database tests.
 
 ### Outsider (Academy) onboarding flow
 1. Learner submits `/academy/apply` (public form)

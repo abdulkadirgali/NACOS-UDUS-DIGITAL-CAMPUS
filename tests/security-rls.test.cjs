@@ -33,7 +33,9 @@ test('migrations restrict staff and material access at the database boundary', a
       create table storage.buckets (
         id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
       );
-      create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+      create table storage.objects (
+        id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid references auth.users, owner_id text
+      );
       alter table storage.objects enable row level security;
       create function storage.foldername(name text) returns text[] language sql immutable as $$
         select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1)-1]
@@ -51,6 +53,7 @@ test('migrations restrict staff and material access at the database boundary', a
       '0003_staff_tools.sql',
       '0004_cohort_tools.sql',
       '0005_staff_and_material_access.sql',
+      '0006_student_roster.sql',
     ]) {
       const source = await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8');
       // PGlite lacks pgcrypto; PostgreSQL's built-in gen_random_uuid supplies the fixture.
@@ -130,6 +133,84 @@ test('migrations restrict staff and material access at the database boundary', a
     await asUser('student');
     assert.deepEqual(await list('select title from public.resources'), []);
     assert.deepEqual(await list('select name from storage.objects'), []);
+
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false)");
+    await db.query(
+      "update public.profiles set full_name = 'Maryam Yusuf', admission_number = '2512101002', status = 'pending' where id = $1",
+      [ids.otherLevel]
+    );
+    await db.exec('set role authenticated');
+    await asUser('admin');
+    await db.exec(`
+      insert into public.student_roster (admission_number, full_name) values
+        ('2512101001', 'Amina Usman Bello'), ('2512101002', 'Maryam Yusuff');
+    `);
+    const pending = (await db.query('select full_name, status from public.profiles where id = $1', [ids.otherLevel])).rows[0];
+    assert.deepEqual(pending, { full_name: 'Maryam Yusuff', status: 'active' });
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false)");
+    const newId = '00000000-0000-0000-0000-000000000011';
+    const signup = (id, number, name) => db.query(
+      'insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3::jsonb)',
+      [id, `${id}@example.test`, JSON.stringify({ admission_number: number, full_name: name })]
+    );
+    await signup(newId, '2512101001', 'Amina Usmaan Bello');
+    const created = (await db.query('select full_name, status from public.profiles where id = $1', [newId])).rows[0];
+    assert.deepEqual(created, { full_name: 'Amina Usman Bello', status: 'active' });
+    await assert.rejects(signup('00000000-0000-0000-0000-000000000012', '2512101003', 'Amina Usman Bello'), /do not match/);
+    await assert.rejects(signup('00000000-0000-0000-0000-000000000013', '2512101001', 'Different Person'), /do not match/);
+    await assert.rejects(signup('00000000-0000-0000-0000-000000000014', '2512101001', 'Amina Usman Bello'), /already registered/);
+    assert.equal(await allowed("select public.student_names_match('Amina Usman Bello', 'amina usman bello') as allowed"), true);
+    assert.equal(await allowed("select public.student_names_match('Amina Usman Bello', 'Different Person') as allowed"), false);
+    assert.equal(await allowed("select public.student_names_match('Abc', 'Abd') as allowed"), false);
+    assert.equal(await allowed("select public.student_names_match('Abcdefg', 'Abcdefh') as allowed"), true);
+    assert.equal(await allowed("select public.student_names_match('Abcdefgh', 'AbcdeXYZ') as allowed"), false);
+    assert.equal(await allowed("select public.student_names_match(repeat(' ', 121), 'Abc') as allowed"), false);
+    await db.exec(`
+      insert into public.academy_applications (full_name, email, phone, track_slug, learning_goal, status)
+      values ('Outside Learner', 'learner@example.test', '000', 'web', 'Learn', 'approved');
+      insert into auth.users (id, email, raw_user_meta_data)
+      values ('00000000-0000-0000-0000-000000000015', 'learner@example.test', '{}');
+    `);
+    assert.deepEqual(
+      (await db.query("select role_type, status from public.profiles where email = 'learner@example.test'")).rows[0],
+      { role_type: 'outsider', status: 'active' }
+    );
+    await db.exec(`
+      insert into public.courses (id, title, track)
+      values ('00000000-0000-0000-0000-000000000101', 'Test course', 'web');
+      insert into public.enrollments (user_id, course_id)
+      values ('${ids.otherLevel}', '00000000-0000-0000-0000-000000000101');
+    `);
+
+    await db.exec('set role authenticated');
+    await asUser('student');
+    assert.deepEqual(await list('select admission_number from public.student_roster'), []);
+    await assert.rejects(db.query("insert into public.student_roster (admission_number, full_name) values ('2512101009', 'Other Student')"), /row-level security/);
+    await assert.rejects(db.query('select public.delete_user_account($1)', [newId]), /Only an active super admin/);
+    await asUser('director');
+    await assert.rejects(db.query('select public.delete_user_account($1)', [newId]), /Only an active super admin/);
+    await asUser('admin');
+    await db.query("delete from public.student_roster where admission_number = '2512101002'");
+    assert.equal((await db.query('select status from public.profiles where id = $1', [ids.otherLevel])).rows[0].status, 'suspended');
+    await asUser('otherLevel');
+    assert.deepEqual(await list('select id from public.enrollments'), []);
+    await asUser('admin');
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false)");
+    await db.query("insert into public.announcements (title, content, created_by) values ('Shared', 'Content', $1)", [newId]);
+    await db.query("insert into storage.objects (bucket_id, name, owner) values ('materials', '12101/100L/owned.pdf', $1)", [newId]);
+    await db.exec('set role authenticated');
+    await asUser('admin');
+    await assert.rejects(db.query('select public.delete_user_account($1)', [newId]), /owns storage files/);
+    assert.equal((await db.query('select id from public.profiles where id = $1', [newId])).rows.length, 1);
+    await db.exec("reset role; delete from storage.objects where name = '12101/100L/owned.pdf'; set role authenticated");
+    await asUser('admin');
+    await db.query('select public.delete_user_account($1)', [newId]);
+    assert.equal((await db.query('select id from public.profiles where id = $1', [newId])).rows.length, 0);
+    assert.deepEqual(await list("select admission_number from public.student_roster where admission_number = '2512101001'"), ['2512101001']);
+    assert.equal((await db.query("select created_by from public.announcements where title = 'Shared'")).rows[0].created_by, null);
+    await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false)");
+    assert.equal((await db.query('select id from auth.users where id = $1', [newId])).rows.length, 0);
+    await signup('00000000-0000-0000-0000-000000000016', '2512101001', 'Amina Usman Bello');
   } finally {
     await db.close();
   }
