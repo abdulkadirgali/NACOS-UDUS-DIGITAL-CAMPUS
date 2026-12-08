@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 const AuthContext = createContext(null);
 
 async function fetchAccount(uid) {
-  const [profileRes, adminRes, officeRes] = await Promise.all([
+  const [profileRes, adminRes, officeRes, modRes, delegateRes] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
     supabase.from('super_admins').select('user_id').eq('user_id', uid).maybeSingle(),
     supabase
@@ -12,12 +12,16 @@ async function fetchAccount(uid) {
       .select('office_title')
       .eq('holder_user_id', uid)
       .eq('is_active', true),
+    supabase.from('cohort_moderators').select('department, level').eq('user_id', uid).maybeSingle(),
+    supabase.from('cohort_delegates').select('department, level').eq('user_id', uid),
   ]);
   if (profileRes.error) console.error('Profile fetch error:', profileRes.error);
   return {
     profile: profileRes.data || null,
     isSuperAdmin: !!adminRes.data,
     officeTitles: (officeRes.data || []).map((o) => o.office_title),
+    moderatorCohort: modRes.data || null,
+    delegateCohorts: delegateRes.data || [],
   };
 }
 
@@ -26,6 +30,8 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [officeTitles, setOfficeTitles] = useState([]);
+  const [moderatorCohort, setModeratorCohort] = useState(null);
+  const [delegateCohorts, setDelegateCohorts] = useState([]);
   const [loading, setLoading] = useState(true);
   const currentUid = useRef(null);
 
@@ -33,6 +39,8 @@ export function AuthProvider({ children }) {
     setProfile(account.profile);
     setIsSuperAdmin(account.isSuperAdmin);
     setOfficeTitles(account.officeTitles);
+    setModeratorCohort(account.moderatorCohort);
+    setDelegateCohorts(account.delegateCohorts);
   }, []);
 
   const clearAccount = useCallback(() => {
@@ -41,6 +49,8 @@ export function AuthProvider({ children }) {
     setProfile(null);
     setIsSuperAdmin(false);
     setOfficeTitles([]);
+    setModeratorCohort(null);
+    setDelegateCohorts([]);
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -53,17 +63,26 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      const sessionUser = session?.user ?? null;
-      if (sessionUser) {
-        currentUid.current = sessionUser.id;
-        const account = await fetchAccount(sessionUser.id);
-        if (cancelled) return;
-        setUser(sessionUser);
-        applyAccount(account);
-      }
-      if (!cancelled) setLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        const sessionUser = session?.user ?? null;
+        if (sessionUser) {
+          currentUid.current = sessionUser.id;
+          const account = await fetchAccount(sessionUser.id);
+          if (cancelled) return;
+          setUser(sessionUser);
+          applyAccount(account);
+        }
+      })
+      .catch((err) => {
+        // Offline / API down: fall through to the signed-out UI instead of hanging on the loader.
+        console.error('Failed to restore session:', err);
+        currentUid.current = null;
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
     // Never await Supabase calls inside this callback (deadlocks supabase-js);
     // defer to the next tick instead.
@@ -147,6 +166,8 @@ export function AuthProvider({ children }) {
     loading,
     isSuperAdmin,
     officeTitles,
+    moderatorCohort,
+    delegateCohorts,
     signUp,
     signIn,
     signOut,

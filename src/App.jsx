@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import { PublicLayout, PortalLayout } from './components/layout/AppLayout';
 import ProtectedRoute, {
   StudentOnly,
@@ -21,6 +22,10 @@ const VerifyCertificate = React.lazy(() => import('./pages/public/VerifyCertific
 
 const StudentRegister = React.lazy(() => import('./pages/student/Register'));
 const StudentLogin = React.lazy(() => import('./pages/student/Login'));
+const ForgotPassword = React.lazy(() => import('./pages/student/ForgotPassword'));
+const ResetPassword = React.lazy(() => import('./pages/student/ResetPassword'));
+const Profile = React.lazy(() => import('./pages/student/Profile'));
+const NotFound = React.lazy(() => import('./pages/public/NotFound'));
 const PendingVerification = React.lazy(() => import('./pages/student/PendingVerification'));
 const StudentDashboard = React.lazy(() => import('./pages/student/Dashboard'));
 const Timetable = React.lazy(() => import('./pages/student/Timetable'));
@@ -42,6 +47,13 @@ const AdminReviewOutsiders = React.lazy(() => import('./pages/admin/ReviewOutsid
 const AdminExecutiveManager = React.lazy(() => import('./pages/admin/ExecutiveManager'));
 const AdminFeatureFlags = React.lazy(() => import('./pages/admin/FeatureFlags'));
 const AdminAuditLogs = React.lazy(() => import('./pages/admin/AuditLogs'));
+const AdminContent = React.lazy(() => import('./pages/admin/ContentManager'));
+const AdminComplaints = React.lazy(() => import('./pages/admin/ComplaintsInbox'));
+const AdminClassLinks = React.lazy(() => import('./pages/admin/ClassLinksManager'));
+const AdminModerators = React.lazy(() => import('./pages/admin/Moderators'));
+const AdminUsers = React.lazy(() => import('./pages/admin/Users'));
+const AdminMaterials = React.lazy(() => import('./pages/admin/Materials'));
+const AdminCohortTeam = React.lazy(() => import('./pages/admin/CohortTeam'));
 
 function App() {
   const { loading } = useAuth();
@@ -66,6 +78,8 @@ function App() {
           <Route path="/student/register" element={<StudentRegister />} />
           <Route path="/student/login" element={<StudentLogin />} />
           <Route path="/login" element={<StudentLogin />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/academy/apply" element={<AcademyApply />} />
           <Route path="/academy/signup" element={<AcademySignup />} />
           <Route
@@ -79,6 +93,10 @@ function App() {
         </Route>
 
         <Route element={<PortalLayout />}>
+          <Route element={<ProtectedRoute />}>
+            <Route path="/profile" element={<Profile />} />
+          </Route>
+
           <Route element={<StudentOnly />}>
             <Route path="/dashboard" element={<StudentDashboard />} />
             <Route path="/timetable" element={<Timetable />} />
@@ -105,8 +123,28 @@ function App() {
           </Route>
 
           <Route element={<AdminOnly permission="academics" />}>
+            <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/verify-students" element={<AdminVerifyStudents />} />
             <Route path="/admin/review-outsiders" element={<AdminReviewOutsiders />} />
+          </Route>
+          <Route element={<AdminOnly permission="materials" />}>
+            <Route path="/admin/materials" element={<AdminMaterials />} />
+          </Route>
+          <Route element={<AdminOnly permission="cohortTeam" />}>
+            <Route path="/admin/cohort-team" element={<AdminCohortTeam />} />
+          </Route>
+
+          <Route element={<AdminOnly permission="announcements" />}>
+            <Route path="/admin/announcements" element={<AdminContent />} />
+          </Route>
+          <Route element={<AdminOnly permission="complaints" />}>
+            <Route path="/admin/complaints" element={<AdminComplaints />} />
+          </Route>
+          <Route element={<AdminOnly permission="classLinks" />}>
+            <Route path="/admin/class-links" element={<AdminClassLinks />} />
+          </Route>
+          <Route element={<AdminOnly permission="moderators" />}>
+            <Route path="/admin/moderators" element={<AdminModerators />} />
           </Route>
 
           <Route element={<SuperAdminOnly />}>
@@ -116,7 +154,9 @@ function App() {
           </Route>
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route element={<PublicLayout />}>
+          <Route path="*" element={<NotFound />} />
+        </Route>
       </Routes>
     </Suspense>
   );
@@ -124,8 +164,10 @@ function App() {
 
 export default function AppWithAuth() {
   return (
-    <AuthProvider>
-      <App />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

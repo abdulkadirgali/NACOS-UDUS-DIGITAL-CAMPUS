@@ -57,6 +57,13 @@ export function AcademyAccess({ children }) {
 const ADMIN_PERMISSIONS = {
   academics: 'canVerifyStudents',
   superAdmin: 'canManageExecutives',
+  announcements: 'canManageAnnouncements',
+  complaints: 'canViewComplaints',
+  classLinks: 'canManageClassLinks',
+  moderators: 'canManageModerators',
+  users: 'canViewUsers',
+  materials: 'canManageMaterials',
+  cohortTeam: 'canManageCohortTeam',
 };
 
 export function AdminOnly({ children, permission = 'academics' }) {

@@ -23,9 +23,14 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError('');
-    const { error: signInError } = await signIn(form.email.trim(), form.password);
-    setLoading(false);
-    if (signInError) setError(signInError.message);
+    try {
+      const { error: signInError } = await signIn(form.email.trim(), form.password);
+      if (signInError) setError(signInError.message);
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -66,6 +71,9 @@ export default function Login() {
                 <label htmlFor="login-password" className="block text-sm font-medium text-dark-700 dark:text-dark-300">
                   Password
                 </label>
+                <Link to="/forgot-password" className="ml-auto text-xs text-nacos-emerald hover:underline">
+                  Forgot password?
+                </Link>
               </div>
               <input
                 id="login-password"

@@ -13,6 +13,13 @@ import {
   Trophy,
   Award,
   Crown,
+  Megaphone,
+  Inbox,
+  Link2,
+  UserCircle,
+  UserCog,
+  UsersRound,
+  Upload,
 } from 'lucide-react';
 
 export const publicLinks = [
@@ -57,8 +64,27 @@ export function getNavSections(rbac) {
 
   const admin = [];
   if (rbac.canVerifyStudents) {
+    admin.push({ path: '/admin/users', label: 'All Users', icon: UsersRound });
     admin.push({ path: '/admin/verify-students', label: 'Verify Students', icon: ShieldCheck });
     admin.push({ path: '/admin/review-outsiders', label: 'Review Outsiders', icon: ShieldAlert });
+  }
+  if (rbac.canManageMaterials) {
+    admin.push({ path: '/admin/materials', label: 'Manage Materials', icon: Upload });
+  }
+  if (rbac.canManageAnnouncements) {
+    admin.push({ path: '/admin/announcements', label: 'Announcements & Events', icon: Megaphone });
+  }
+  if (rbac.canViewComplaints) {
+    admin.push({ path: '/admin/complaints', label: 'Complaints Inbox', icon: Inbox });
+  }
+  if (rbac.canManageClassLinks) {
+    admin.push({ path: '/admin/class-links', label: 'Manage Class Links', icon: Link2 });
+  }
+  if (rbac.canManageCohortTeam) {
+    admin.push({ path: '/admin/cohort-team', label: 'Cohort Team', icon: Users });
+  }
+  if (rbac.canManageModerators) {
+    admin.push({ path: '/admin/moderators', label: 'Class Representatives', icon: UserCog });
   }
   if (rbac.canManageExecutives) {
     admin.push({ path: '/admin/executives', label: 'Executive Offices', icon: Crown });
@@ -66,11 +92,14 @@ export function getNavSections(rbac) {
     admin.push({ path: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert });
   }
   if (admin.length) {
-    admin.forEach((item, i) => {
-      if (i === 0) item.mobile = true;
-    });
+    admin[0].mobile = true;
     sections.push({ title: 'Administration', items: admin });
   }
+
+  sections.push({
+    title: 'Account',
+    items: [{ path: '/profile', label: 'My Profile', icon: UserCircle }],
+  });
 
   return sections;
 }

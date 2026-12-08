@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 
 const quickActions = [
-  { to: '/timetable', label: 'Build Timetable', icon: Calendar },
+  { to: '/timetable', label: 'Class Timetable', icon: Calendar },
   { to: '/cgpa', label: 'Calculate CGPA', icon: FileText },
   { to: '/class-links', label: 'View Class Links', icon: Users },
   { to: '/cbt', label: 'CBT Practice', icon: Laptop },

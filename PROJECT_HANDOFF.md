@@ -90,7 +90,25 @@
    - grants table/function privileges to the `anon`/`authenticated` API roles (without it every API call fails with `42501 permission denied`)
    - fixes privilege-escalation holes (self-approval, client-chosen role at signup, over-broad office matching, public certificate listing, forged CBT attempts)
    - adds the RPCs the app calls: `review_academy_application`, `assign_executive_office`, `get_executive_directory`, `verify_certificate`, `get_leaderboard`
-5. Verify all 23 tables, RLS policies, triggers, and functions were created successfully
+5. Run `supabase/migrations/0003_staff_tools.sql` (safe to re-run) — RPCs for class representatives and the complaints inbox
+6. Run `supabase/migrations/0004_cohort_tools.sql` (safe to re-run) — shared cohort timetable, cohort delegates, uploaded materials (private `materials` storage bucket, 10 MB per file) and the admin user-editing rules
+7. Verify all tables, RLS policies, triggers, and functions were created successfully
+
+### Staff tools (who can do what)
+| Page | Who |
+|---|---|
+| `/admin/users` (list, search, filter, edit any user) | Super Admin, Software Director, Academic Director |
+| `/admin/verify-students`, `/admin/review-outsiders` | Super Admin, Software Director, Academic Director |
+| `/timetable` (edit slots; everyone else sees it read-only) | Super Admin, the cohort's class rep, and anyone the rep assigns via Cohort Team |
+| `/admin/materials` (Drive/web links or file uploads, per cohort) | Same editors as the timetable, plus Software/Academic Directors (any cohort) |
+| `/admin/cohort-team` (assign timetable/material editors) | Super Admin, Academic Director (any cohort), class rep (own cohort) |
+| `/admin/announcements` (announcements + events) | Super Admin, PRO |
+| `/admin/complaints` | Super Admin, Welfare Director, President, General Secretary |
+| `/admin/class-links` | Super Admin (any cohort), class representative (own cohort only) |
+| `/admin/moderators` (assign class reps) | Super Admin, Academic Director |
+| `/admin/executives`, `/admin/feature-flags`, `/admin/audit-logs` | Super Admin |
+
+Password reset needs the Supabase **Site URL / Redirect URLs** (Authentication → URL Configuration) to include `/reset-password` on your domain.
 
 ### Outsider (Academy) onboarding flow
 1. Learner submits `/academy/apply` (public form)
