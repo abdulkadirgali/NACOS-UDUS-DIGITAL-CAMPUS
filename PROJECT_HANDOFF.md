@@ -1,0 +1,155 @@
+# NACOS UDUS Digital Campus — Project Handoff
+
+## Project Identity & Budget
+
+**Project Name:** NACOS UDUS Digital Campus  
+**Stack:** React + Vite + Tailwind CSS + Supabase (PostgreSQL, Auth, Storage) + Cloudflare Pages  
+**Budget:** $0/month (100% free-tier architecture)  
+**Deployment:** Static site on Cloudflare Pages  
+**File Storage Strategy:** All heavy study materials (PDFs, videos) stored as external Google Drive / YouTube links — never uploaded to Supabase Storage. Only compressed avatars/executive portraits (< 200 KB) go to Supabase Storage.
+
+## Audience & Dual Onboarding Rules
+
+### NACOS UDUS Students (Student Portal & Campus Tools)
+- **Departments:** Computer Science (`12101`), Software Engineering (`12106`), Cybersecurity (`12107`)
+- **Registration:** `/student/register` — collects Full Name, Email, Password, UDUS Admission Number
+- **Admission Number Regex:** `^\d{2}(12101|12106|12107)\d{3}$` (e.g., `2512106001`)
+- **Auto-extracted:** `entry_year` (first 2 digits), `department` (digits 3–5)
+- **Default Status:** `pending` — cannot access private student tools until verified by admin/director
+- **Pending Page:** `/student/pending-verification` — clean verification status page
+
+### External Academy Learners ("Outsiders")
+- **Application:** `/academy/apply` — completely separate public form outside student login flow
+- **Fields:** Full Name, Email, Phone/WhatsApp, Chosen Track, Learning Goal (no admission number)
+- **Approval:** Approved by Academy/Software Director → account created/activated with `role_type = 'outsider'`, `status = 'active'`
+- **Access:** NACOS Academy only — all UDUS student tools hidden
+
+## 4-Tier RBAC & Governance Rules
+
+### Tier 1 — Permanent Platform Maintainers (3 Super Admins)
+- Stored in `super_admins` table, fixed to the 3 core app builders
+- PostgreSQL trigger prevents deletion, demotion, or suspension of these 3 builder accounts
+- Super Admins can update their own `full_name`, `avatar_url`, `phone`, `bio` but NOT `role_type` or `status`
+- Full access to global feature kill-switches (`feature_flags`), system settings, immutable audit logs (`security_events`)
+
+### Tier 2 — Annual Elected Executives (16 NACOS UDUS Offices)
+- Managed via `executive_offices` table (`office_rank` 1–16, `office_title`, `holder_user_id`, `photo_url`, `manifesto`)
+- **Software Director & Academic Director:** Manage Academy courses, CBT question banks, Resource Centre links, student admission verifications, outsider applications
+- **PRO:** Create/edit public announcements, events, homepage notices
+- **Welfare Director:** View and respond to private student complaints/support tickets
+- **President & General Secretary:** Read-only oversight across verification queues and complaints
+- **All 16 Offices:** Displayed in Public Executive Directory with verified badges
+
+### Tier 3 — Cohort Moderators (Class Representatives)
+- Scoped strictly to specific `department` + `level` (`100L`–`400L`)
+- Can update their official WhatsApp/Telegram class invite link
+
+### Tier 4 — End Users
+- **Verified Students:** Full Portal + Academy access
+- **Approved Outsiders:** Academy access only
+
+## What Is Already Completed
+
+### Database Schema (`supabase/migrations/0001_initial_schema.sql`)
+- 23 tables: `profiles`, `super_admins`, `executive_offices`, `cohort_moderators`, `announcements`, `events`, `feature_flags`, `security_events`, `courses`, `modules`, `lessons`, `enrollments`, `module_completions`, `certificates`, `leaderboard_optins`, `cbt_exams`, `cbt_questions`, `cbt_answers`, `cbt_attempts`, `resources`, `complaints`, `class_links`, `academy_applications`
+- 40+ RLS policies with security definer helper functions (`public.is_super_admin()`, `public.has_executive_office()`) to prevent infinite recursion (42P17)
+- Tier 1 super-admin immutable triggers (`prevent_super_admin_modification()`, `protect_super_admins_table()`)
+- Audit logging trigger (`audit_profile_changes()` with security definer)
+- Auto-profile creation on auth signup (`on_auth_user_created()`)
+- Secure `submit_cbt_attempt()` RPC function — scores computed server-side, correct answers in `cbt_answers` with RLS blocking all browser SELECT
+- Indexes on all frequently queried columns
+
+### Frontend (`src/`) — Verified with `npm run build` (0 errors)
+- `src/lib/supabase.js` — Supabase client singleton
+- `src/contexts/AuthContext.jsx` — Auth + profile + super_admin context
+- `src/hooks/useAuth.js`, `src/hooks/useRBAC.js` — Auth and RBAC hooks
+- `src/components/common/` — SkeletonLoader, ThemeToggle, ProtectedRoute (StudentOnly, AcademyAccess, AdminOnly, SuperAdminOnly)
+- `src/components/layout/` — Header, MobileBottomNav, DesktopSidebar
+- `src/pages/public/` — Home, About, Departments, Announcements, Events, ExecutiveDirectory, VerifyCertificate
+- `src/pages/student/` — Register, PendingVerification, Dashboard, Timetable, CGPACalculator, ClassLinks, Complaints, CBT
+- `src/pages/academy/` — Apply, Courses, CourseDetail, Leaderboard, Certificates
+- `src/pages/admin/` — VerifyStudents, ReviewOutsiders, ExecutiveManager, FeatureFlags, AuditLogs
+- `src/App.jsx` — Full routing with lazy loading and role guards
+
+### Configuration
+- `vite.config.js` — `sourcemap: false` (production source code not exposed)
+- `tailwind.config.js` — NACOS color palette (Emerald `#059669`, White `#FFFFFF`, Gold `#D97706`), dark mode
+- `public/_headers` — Strict CSP headers with `connect-src` and `img-src` allowing `https://*.supabase.co`
+- `.env.example` — Template for `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+- `package.json` — Dependencies: `@supabase/supabase-js`, `lucide-react`, `clsx`, `tailwind-merge`, `framer-motion`, `react-markdown`, `jspdf`, `react`, `react-dom`, `react-router-dom`, `date-fns`
+
+## Exact Next Steps (In Order)
+
+### Step 1: Supabase Schema Deployment ✅ COMPLETED (.env created)
+- `.env` created in project root with Supabase credentials (listed in `.gitignore` — never committed)
+1. Create a new Supabase project at https://supabase.com
+2. Open the SQL Editor in the Supabase Dashboard
+3. Run the full contents of `supabase/migrations/0001_initial_schema.sql`
+4. Verify all 23 tables, RLS policies, triggers, and functions were created successfully
+
+### Step 2: Seed Data ✅ COMPLETED (`supabase/seed.sql` created)
+1. Run `supabase/seed.sql` in the Supabase SQL Editor to seed:
+   - 16 Executive Council offices (office_rank 1–16)
+   - 6 global feature flags (all enabled)
+   - 2 Academy courses with modules and lessons
+   - 1 sample CBT exam (CSC 101) with 5 questions and answers
+
+### Step 3: Create Super Admin Accounts
+1. In Supabase Auth → Users, create the 3 core builder accounts (email/password sign-up)
+2. Copy their `auth.users.id` UUIDs
+3. Edit `supabase/bootstrap_super_admins.sql` — replace placeholder UUIDs with the real auth.users.id values
+4. Run `supabase/bootstrap_super_admins.sql` in the Supabase SQL Editor
+   - Inserts into `super_admins` table (3 permanent platform maintainers)
+   - Upserts into `profiles` table with `status = 'active'`, `role_type = 'super_admin'`
+
+### Step 4: Local Environment & Testing ✅ (.env ready)
+1. `.env` already contains `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+2. Run `npm install` then `npm run dev`
+3. Test every workflow:
+   - Student signup → `pending` status → admin verification → `active`
+   - Outsider application → Director approval → Academy access only
+   - Academy 70% checkpoint gating (weekly quiz must score >= 70% to unlock next week)
+   - PDF certificate generation + public verification at `/verify/:code`
+   - Server-graded CBT exam (anti-cheating: scores computed in `submit_cbt_attempt()` RPC)
+   - Admin kill-switches (`feature_flags`) toggling features on/off
+
+### Step 5: Deploy to Cloudflare Pages
+1. Run `npm run build` → outputs to `dist/`
+2. Connect GitHub repo to Cloudflare Pages
+3. Set build command: `npm run build`, output directory: `dist`
+4. Configure Supabase Auth Redirect URLs to include your Cloudflare Pages domain
+5. Add environment variables in Cloudflare Pages dashboard
+
+## Key Design Decisions
+
+| Decision | Rationale |
+|----------|-----------|
+| External Google Drive/YouTube links for PDFs/videos | $0/month — Supabase Storage free tier is too limited for large files |
+| `security definer` helper functions for RLS | Prevents infinite recursion (42P17) when policies cross-reference tables |
+| `submit_cbt_attempt()` RPC with `security definer` | Anti-cheating: correct answers never exposed to browser; scores computed server-side |
+| `sourcemap: false` in production | Prevents source code exposure in browser DevTools |
+| `on_auth_user_created()` trigger | Auto-creates `profiles` row on every new Supabase Auth signup |
+| Cohort-locked `class_links` RLS | Students only see WhatsApp/Telegram links matching their exact `department` + `level` |
+
+## File Structure Summary
+
+```
+supabase/migrations/0001_initial_schema.sql   # Complete DB schema (23 tables, RLS, triggers, RPC)
+src/
+  main.jsx, App.jsx, index.css
+  lib/supabase.js
+  contexts/AuthContext.jsx
+  hooks/useAuth.js, useRBAC.js
+  components/common/{SkeletonLoader,ThemeToggle,ProtectedRoute}.jsx
+  components/layout/{Header,MobileBottomNav,DesktopSidebar}.jsx
+  pages/public/{Home,About,Departments,Announcements,Events,ExecutiveDirectory,VerifyCertificate}.jsx
+  pages/student/{Register,PendingVerification,Dashboard,Timetable,CGPACalculator,ClassLinks,Complaints,CBT}.jsx
+  pages/academy/{Apply,Courses,CourseDetail,Leaderboard,Certificates}.jsx
+  pages/admin/{VerifyStudents,ReviewOutsiders,ExecutiveManager,FeatureFlags,AuditLogs}.jsx
+public/_headers                               # CSP headers for Cloudflare Pages
+.env.example                                  # Supabase env var template
+vite.config.js                                # Vite config (sourcemap: false)
+tailwind.config.js                            # NACOS colors + dark mode
+package.json                                  # Dependencies & scripts
+PROJECT_HANDOFF.md                            # This file
+```

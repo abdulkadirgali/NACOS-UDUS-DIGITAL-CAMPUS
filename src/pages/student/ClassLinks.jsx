@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
+import { Link as LuLink, MessageCircle, Send } from 'lucide-react';
+
+export default function ClassLinks() {
+  const { profile } = useAuth();
+  const [links, setLinks] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!profile?.department || !profile?.level) return;
+    supabase
+      .from('class_links')
+      .select('*')
+      .eq('department', profile.department)
+      .eq('level', profile.level)
+      .eq('is_active', true)
+      .then(({ data }) => {
+        setLinks(data || []);
+        setLoading(false);
+      });
+  }, [profile]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[calc(100vh-140px)]">
+        <div className="w-8 h-8 rounded-full bg-nacos-emerald animate-pulse" />
+        <p className="mt-2 text-dark-600 dark:text-dark-300">Loading class links...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 max-w-xl mx-auto">
+      <h1 className="font-display text-3xl md:text-4xl font-bold text-dark-900 dark:text-white">
+        Class Links
+      </h1>
+      <p className="text-dark-600 dark:text-dark-300">
+        Links for {profile?.department} - {profile?.level}
+      </p>
+      {links.length === 0 ? (
+        <div className="card p-8 text-center">
+          <p className="text-dark-500 dark:text-dark-400">
+            No active class links for your cohort yet.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {links.map((link) => (
+            <div key={link.id} className="card p-4 flex items-center gap-4">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                link.platform === 'whatsapp'
+                  ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
+                  : 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+              }`}>
+                {link.platform === 'whatsapp' ? (
+                  <MessageCircle className="w-5 h-5" />
+                ) : (
+                  <Send className="w-5 h-5" />
+                )}
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-dark-900 dark:text-white">
+                  {link.platform.charAt(0).toUpperCase() + link.platform.slice(1)}
+                </p>
+                <p className="text-xs text-dark-500 dark:text-dark-400">
+                  Cohort: {link.department} - {link.level}
+                </p>
+              </div>
+              <a
+                href={link.invite_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 bg-nacos-emerald text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 transition-colors"
+              >
+                Join
+              </a>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

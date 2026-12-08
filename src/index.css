@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-nacos-white text-dark-900 transition-colors duration-300;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  .dark body {
+    @apply bg-dark-900 text-white;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply px-6 py-3 bg-nacos-emerald text-white rounded-xl font-semibold hover:bg-nacos-emeraldDark transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-nacos-emerald focus:ring-offset-2 dark:focus:ring-offset-dark-900;
+  }
+  .btn-secondary {
+    @apply px-6 py-3 bg-dark-700 text-white rounded-xl font-semibold hover:bg-dark-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-dark-500 focus:ring-offset-2 dark:focus:ring-offset-dark-900;
+  }
+  .btn-gold {
+    @apply px-6 py-3 bg-nacos-gold text-white rounded-xl font-semibold hover:bg-nacos-goldDark transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-nacos-gold focus:ring-offset-2 dark:focus:ring-offset-dark-900;
+  }
+  .card {
+    @apply bg-white rounded-2xl shadow-sm border border-dark-100 p-6 transition-all duration-200 hover:shadow-md;
+  }
+  .dark .card {
+    @apply bg-dark-800 border-dark-700;
+  }
+  .input-field {
+    @apply w-full px-4 py-3 bg-dark-50 border border-dark-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-nacos-emerald focus:border-transparent transition-all duration-200 text-dark-900;
+  }
+  .dark .input-field {
+    @apply bg-dark-800 border-dark-700 text-white focus:ring-nacos-emerald;
+  }
+  .skeleton-text {
+    @apply animate-skeleton bg-dark-200 rounded-lg;
+  }
+  .dark .skeleton-text {
+    @apply bg-dark-700;
+  }
+  .skeleton-circle {
+    @apply animate-skeleton bg-dark-200 rounded-full;
+  }
+  .dark .skeleton-circle {
+    @apply bg-dark-700;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
