@@ -1,81 +1,95 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useRBAC } from '../../hooks/useRBAC';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
+
+export function Spinner({ label = 'Loading...', fullScreen = false }) {
+  return (
+    <div className={`flex items-center justify-center ${fullScreen ? 'h-screen' : 'py-24'}`}>
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-12 h-12 rounded-full bg-nacos-emerald animate-pulse" />
+        <p className="text-dark-600 dark:text-dark-300">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+// Every guard works both as a wrapper (<Guard>child</Guard>) and as a layout route.
+function render(children) {
+  return <>{children ?? <Outlet />}</>;
+}
 
 export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-nacos-emerald animate-pulse" />
-          <p className="text-dark-600 dark:text-dark-300">Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/student/register" replace />;
-  }
-
-  return <>{children}</>;
+  if (loading) return <Spinner />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  return render(children);
 }
 
 export function StudentOnly({ children }) {
-  const { user, profile, loading } = useAuth();
+  const { user, loading } = useAuth();
+  const { canAccessStudentPortal, isOutsider } = useRBAC();
+  const location = useLocation();
 
-  if (loading || !user) return null;
-
-  const isStudentPortal =
-    profile?.role_type === 'student' && profile?.status === 'active';
-
-  if (!isStudentPortal) {
-    return <Navigate to="/student/pending-verification" replace />;
-  }
-
-  return <>{children}</>;
+  if (loading) return <Spinner />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (canAccessStudentPortal) return render(children);
+  if (isOutsider) return <Navigate to="/academy/courses" replace />;
+  return <Navigate to="/student/pending-verification" replace />;
 }
 
 export function AcademyAccess({ children }) {
-  const { user, profile, loading } = useAuth();
+  const { user, loading } = useAuth();
+  const { canAccessAcademy, profile } = useRBAC();
+  const location = useLocation();
 
-  if (loading || !user) return null;
-
-  const hasAccess =
-    (profile?.role_type === 'student' || profile?.role_type === 'outsider') &&
-    profile?.status === 'active';
-
-  if (!hasAccess) {
-    return <Navigate to="/academy/apply" replace />;
+  if (loading) return <Spinner />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (canAccessAcademy) return render(children);
+  if (profile?.role_type === 'student') {
+    return <Navigate to="/student/pending-verification" replace />;
   }
-
-  return <>{children}</>;
+  return <Navigate to="/academy/apply" replace />;
 }
 
-export function AdminOnly({ children }) {
-  const { user, profile, isSuperAdmin, loading } = useAuth();
+const ADMIN_PERMISSIONS = {
+  academics: 'canVerifyStudents',
+  superAdmin: 'canManageExecutives',
+};
 
-  if (loading || !user) return null;
+export function AdminOnly({ children, permission = 'academics' }) {
+  const { user, loading } = useAuth();
+  const rbac = useRBAC();
+  const location = useLocation();
 
-  const isAdmin =
-    isSuperAdmin ||
-    profile?.role_type === 'executive' ||
-    profile?.role_type === 'moderator';
+  if (loading) return <Spinner />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
 
-  if (!isAdmin) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
+  const allowed =
+    rbac[ADMIN_PERMISSIONS[permission]] && (rbac.isSuperAdmin || rbac.isActive);
+  if (!allowed) return <Navigate to={rbac.homePath} replace />;
+  return render(children);
 }
 
 export function SuperAdminOnly({ children }) {
-  const { isSuperAdmin } = useAuth();
+  return <AdminOnly permission="superAdmin">{children}</AdminOnly>;
+}
 
-  if (!isSuperAdmin) {
-    return <Navigate to="/" replace />;
+export function FeatureGate({ flag, children }) {
+  const { loading, isEnabled } = useFeatureFlags();
+
+  if (loading) return <Spinner />;
+  if (!isEnabled(flag)) {
+    return (
+      <div className="max-w-md mx-auto card p-8 text-center">
+        <h2 className="text-xl font-bold text-dark-900 dark:text-white mb-2">Feature unavailable</h2>
+        <p className="text-dark-600 dark:text-dark-300 text-sm">
+          This feature has been temporarily disabled by the platform administrators.
+        </p>
+      </div>
+    );
   }
-
-  return <>{children}</>;
+  return render(children);
 }

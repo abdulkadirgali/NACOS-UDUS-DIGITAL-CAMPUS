@@ -1,12 +1,30 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
-import { User, Mail, Lock } from 'lucide-react';
+import { User } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import Alert from '../../components/common/Alert';
 
 const ADMISSION_REGEX = /^\d{2}(12101|12106|12107)\d{3}$/;
 
+export function friendlySignupError(message) {
+  if (/admission number is already registered/i.test(message)) {
+    return 'This admission number is already registered.';
+  }
+  if (/valid UDUS admission number/i.test(message)) {
+    return 'Invalid UDUS admission number (e.g., 2512106001).';
+  }
+  if (/already registered|already been registered/i.test(message)) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (/database error saving new user/i.test(message)) {
+    return 'We could not create your account. Check that your admission number is valid and not already registered.';
+  }
+  return message;
+}
+
 export default function StudentRegister() {
   const navigate = useNavigate();
+  const { signUp } = useAuth();
   const [form, setForm] = useState({
     full_name: '',
     email: '',
@@ -15,16 +33,16 @@ export default function StudentRegister() {
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const DEPT_MAP = { '12101': 'Computer Science', '12106': 'Software Engineering', '12107': 'Cybersecurity' };
+  const [message, setMessage] = useState(null);
 
   const validate = () => {
     const e = {};
     if (!form.full_name.trim()) e.full_name = 'Full name is required';
     if (!form.email.trim()) e.email = 'Email is required';
     if (!form.password || form.password.length < 6) e.password = 'Password must be at least 6 characters';
-    if (!ADMISSION_REGEX.test(form.admission_number)) e.admission_number = 'Invalid UDUS admission number (e.g., 2512106001)';
+    if (!ADMISSION_REGEX.test(form.admission_number)) {
+      e.admission_number = 'Invalid UDUS admission number (e.g., 2512106001)';
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -33,33 +51,40 @@ export default function StudentRegister() {
     e.preventDefault();
     if (!validate()) return;
     setLoading(true);
-    setMessage('');
+    setMessage(null);
 
-    const entryYear = parseInt(form.admission_number.slice(0, 2), 10);
-    const deptCode = form.admission_number.slice(2, 5);
-
-    const { data, error } = await supabase.auth.signUp({
-      email: form.email,
-      password: form.password,
-      options: {
-        data: {
-          full_name: form.full_name,
-          admission_number: form.admission_number,
-          entry_year: entryYear,
-          department: deptCode,
-          level: '100L',
-        },
-      },
+    // Department, entry year and level are derived server-side from the admission number.
+    const { data, error } = await signUp(form.email.trim(), form.password, form.full_name.trim(), {
+      admission_number: form.admission_number,
     });
 
     setLoading(false);
     if (error) {
-      setMessage(error.message);
+      setMessage({ type: 'error', text: friendlySignupError(error.message) });
       return;
     }
-    setMessage('Account created! Awaiting admin verification. Redirecting...');
-    setTimeout(() => navigate('/student/pending-verification'), 2000);
+    if (data?.session) {
+      navigate('/student/pending-verification', { replace: true });
+    } else {
+      setMessage({
+        type: 'success',
+        text: 'Account created! Check your email to confirm your address, then sign in. An admin will verify your admission number.',
+      });
+    }
   };
+
+  const field = (id, label, props, error) => (
+    <div className="space-y-2">
+      <label htmlFor={id} className="block text-sm font-medium text-dark-700 dark:text-dark-300">{label}</label>
+      <input
+        id={id}
+        className={`input-field ${error ? 'border-red-500' : ''}`}
+        aria-invalid={!!error}
+        {...props}
+      />
+      {error && <p className="text-xs text-red-600 mt-1">{error}</p>}
+    </div>
+  );
 
   return (
     <div className="px-4 py-12 md:px-6 lg:px-8 max-w-lg mx-auto">
@@ -72,60 +97,38 @@ export default function StudentRegister() {
           <p className="text-dark-600 dark:text-dark-300 mb-6 text-sm">
             NACOS UDUS students only. Valid admission numbers: 12101, 12106, 12107.
           </p>
-          {message && (
-            <div className={`mb-6 p-3 rounded-lg text-sm ${
-              message.includes('error') || message.includes('Invalid') || message.includes('already')
-                ? 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400'
-                : 'bg-nacos-emerald/10 text-nacos-emeraldDark'
-            }`}>
-              {message}
-            </div>
-          )}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-dark-700 dark:text-dark-300">Full Name</label>
-              <input
-                type="text"
-                className={`input-field ${errors.full_name ? 'border-red-500' : ''}`}
-                placeholder="John Doe"
-                value={form.full_name}
-                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              />
-              {errors.full_name && <p className="text-xs text-red-600 mt-1">{errors.full_name}</p>}
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-dark-700 dark:text-dark-300">Email</label>
-              <input
-                type="email"
-                className={`input-field ${errors.email ? 'border-red-500' : ''}`}
-                placeholder="student@udus.edu.ng"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-              {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email}</p>}
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-dark-700 dark:text-dark-300">Password</label>
-              <input
-                type="password"
-                className={`input-field ${errors.password ? 'border-red-500' : ''}`}
-                placeholder="••••••••"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-              {errors.password && <p className="text-xs text-red-600 mt-1">{errors.password}</p>}
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium text-dark-700 dark:text-dark-300">UDUS Admission Number</label>
-              <input
-                type="text"
-                className={`input-field ${errors.admission_number ? 'border-red-500' : ''}`}
-                placeholder="e.g., 2512106001"
-                maxLength="10"
-                value={form.admission_number}
-                onChange={(e) => setForm({ ...form, admission_number: e.target.value.toUpperCase() })}
-              />
-              {errors.admission_number && <p className="text-xs text-red-600 mt-1">{errors.admission_number}</p>}
+          {message && <Alert type={message.type} className="mb-6">{message.text}</Alert>}
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {field('reg-name', 'Full Name', {
+              type: 'text',
+              autoComplete: 'name',
+              placeholder: 'John Doe',
+              value: form.full_name,
+              onChange: (e) => setForm({ ...form, full_name: e.target.value }),
+            }, errors.full_name)}
+            {field('reg-email', 'Email', {
+              type: 'email',
+              autoComplete: 'email',
+              placeholder: 'student@udus.edu.ng',
+              value: form.email,
+              onChange: (e) => setForm({ ...form, email: e.target.value }),
+            }, errors.email)}
+            {field('reg-password', 'Password', {
+              type: 'password',
+              autoComplete: 'new-password',
+              placeholder: '••••••••',
+              value: form.password,
+              onChange: (e) => setForm({ ...form, password: e.target.value }),
+            }, errors.password)}
+            <div>
+              {field('reg-admission', 'UDUS Admission Number', {
+                type: 'text',
+                inputMode: 'numeric',
+                placeholder: 'e.g., 2512106001',
+                maxLength: 10,
+                value: form.admission_number,
+                onChange: (e) => setForm({ ...form, admission_number: e.target.value.replace(/\D/g, '') }),
+              }, errors.admission_number)}
               <p className="text-xs text-dark-400 mt-1">
                 Format: 2 digits + dept (12101/12106/12107) + 3 digits
               </p>
@@ -138,7 +141,7 @@ export default function StudentRegister() {
               {loading ? 'Creating account...' : 'Register & Await Verification'}
             </button>
           </form>
-          <div className="mt-6 text-center text-sm">
+          <div className="mt-6 text-center text-sm text-dark-600 dark:text-dark-300">
             Already have an account?{' '}
             <Link to="/login" className="text-nacos-emerald hover:underline font-medium">Sign in</Link>
           </div>

@@ -1,12 +1,15 @@
-import React, { useState, useEffect, Suspense } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { Suspense } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { useRBAC } from './hooks/useRBAC';
-import Header from './components/layout/Header';
-import MobileBottomNav from './components/layout/MobileBottomNav';
-import DesktopSidebar from './components/layout/DesktopSidebar';
-import ProtectedRoute, { StudentOnly, AcademyAccess, AdminOnly, SuperAdminOnly } from './components/common/ProtectedRoute';
-import SkeletonLoader, { SkeletonCard } from './components/common/SkeletonLoader';
+import { PublicLayout, PortalLayout } from './components/layout/AppLayout';
+import ProtectedRoute, {
+  StudentOnly,
+  AcademyAccess,
+  AdminOnly,
+  SuperAdminOnly,
+  FeatureGate,
+  Spinner,
+} from './components/common/ProtectedRoute';
 
 const Home = React.lazy(() => import('./pages/public/Home'));
 const About = React.lazy(() => import('./pages/public/About'));
@@ -25,8 +28,10 @@ const CGPACalculator = React.lazy(() => import('./pages/student/CGPACalculator')
 const ClassLinks = React.lazy(() => import('./pages/student/ClassLinks'));
 const Complaints = React.lazy(() => import('./pages/student/Complaints'));
 const CBT = React.lazy(() => import('./pages/student/CBT'));
+const Resources = React.lazy(() => import('./pages/student/Resources'));
 
 const AcademyApply = React.lazy(() => import('./pages/academy/Apply'));
+const AcademySignup = React.lazy(() => import('./pages/academy/Signup'));
 const AcademyCourses = React.lazy(() => import('./pages/academy/Courses'));
 const CourseDetail = React.lazy(() => import('./pages/academy/CourseDetail'));
 const AcademyLeaderboard = React.lazy(() => import('./pages/academy/Leaderboard'));
@@ -38,232 +43,81 @@ const AdminExecutiveManager = React.lazy(() => import('./pages/admin/ExecutiveMa
 const AdminFeatureFlags = React.lazy(() => import('./pages/admin/FeatureFlags'));
 const AdminAuditLogs = React.lazy(() => import('./pages/admin/AuditLogs'));
 
-function Layout({ children }) {
-  const { profile, user } = useAuth();
-  const { role } = useRBAC();
-  const location = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  const isMobile = window.innerWidth < 768;
-  const showSidebar = !isMobile || sidebarOpen;
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth >= 768) setSidebarOpen(false);
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  return (
-    <div className="min-h-screen bg-dark-50 dark:bg-dark-900 transition-colors duration-300">
-      <Header />
-      {showSidebar ? (
-        <div className="flex md:ml-72">
-          <DesktopSidebar userRole={profile?.role_type} />
-          <main className="flex-1 p-4 md:p-6 lg:p-8 min-h-[calc(100vh-64px)]">
-            {children}
-          </main>
-          {isMobile && sidebarOpen && (
-            <div className="fixed inset-0 bg-black/50 z-[50] md:hidden onClick={() => setSidebarOpen(false)}" />
-          )}
-        </div>
-      ) : (
-        <main className="flex-1 p-4 md:p-6 min-h-[calc(100vh-64px)]">
-          {children}
-        </main>
-      )}
-      <MobileBottomNav />
-    </div>
-  );
-}
-
 function App() {
   const { loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-dark-50 dark:bg-dark-900">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-nacos-emerald animate-pulse" />
-          <p className="text-dark-600 dark:text-dark-300">Loading NACOS UDUS...</p>
-        </div>
-      </div>
-    );
+    return <Spinner label="Loading NACOS UDUS..." fullScreen />;
   }
 
   return (
-    <Suspense fallback={<SkeletonLoader className="flex h-screen items-center justify-center" />}>
+    <Suspense fallback={<Spinner fullScreen />}>
       <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/about" element={<About />} />
-      <Route path="/departments" element={<Departments />} />
-      <Route path="/announcements" element={<Announcements />} />
-      <Route path="/events" element={<Events />} />
-      <Route path="/executives" element={<ExecutiveDirectory />} />
-      <Route path="/verify/:code" element={<VerifyCertificate />} />
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/departments" element={<Departments />} />
+          <Route path="/announcements" element={<Announcements />} />
+          <Route path="/events" element={<Events />} />
+          <Route path="/executives" element={<ExecutiveDirectory />} />
+          <Route path="/verify" element={<VerifyCertificate />} />
+          <Route path="/verify/:code" element={<VerifyCertificate />} />
 
-      <Route path="/student/register" element={<StudentRegister />} />
-      <Route path="/student/login" element={<StudentLogin />} />
-      <Route path="/login" element={<StudentLogin />} />
-      <Route path="/student/pending-verification" element={<PendingVerification />} />
+          <Route path="/student/register" element={<StudentRegister />} />
+          <Route path="/student/login" element={<StudentLogin />} />
+          <Route path="/login" element={<StudentLogin />} />
+          <Route path="/academy/apply" element={<AcademyApply />} />
+          <Route path="/academy/signup" element={<AcademySignup />} />
+          <Route
+            path="/student/pending-verification"
+            element={
+              <ProtectedRoute>
+                <PendingVerification />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
 
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <StudentOnly>
-              <StudentDashboard />
-            </StudentOnly>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/timetable"
-        element={
-          <ProtectedRoute>
-            <StudentOnly>
-              <Timetable />
-            </StudentOnly>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/cgpa"
-        element={
-          <ProtectedRoute>
-            <StudentOnly>
-              <CGPACalculator />
-            </StudentOnly>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/class-links"
-        element={
-          <ProtectedRoute>
-            <StudentOnly>
-              <ClassLinks />
-            </StudentOnly>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/complaints"
-        element={
-          <ProtectedRoute>
-            <StudentOnly>
-              <Complaints />
-            </StudentOnly>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/cbt"
-        element={
-          <ProtectedRoute>
-            <StudentOnly>
-              <CBT />
-            </StudentOnly>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/resources"
-        element={
-          <ProtectedRoute>
-            <StudentOnly>
-              <Navigate to="/resources" replace />
-            </StudentOnly>
-          </ProtectedRoute>
-        }
-      />
+        <Route element={<PortalLayout />}>
+          <Route element={<StudentOnly />}>
+            <Route path="/dashboard" element={<StudentDashboard />} />
+            <Route path="/timetable" element={<Timetable />} />
+            <Route path="/cgpa" element={<CGPACalculator />} />
+            <Route path="/class-links" element={<ClassLinks />} />
+            <Route element={<FeatureGate flag="complaints_box" />}>
+              <Route path="/complaints" element={<Complaints />} />
+            </Route>
+            <Route element={<FeatureGate flag="cbt_practice" />}>
+              <Route path="/cbt" element={<CBT />} />
+            </Route>
+            <Route element={<FeatureGate flag="resource_centre" />}>
+              <Route path="/resources" element={<Resources />} />
+            </Route>
+          </Route>
 
-      <Route path="/academy/apply" element={<AcademyApply />} />
-      <Route
-        path="/academy/courses"
-        element={
-          <ProtectedRoute>
-            <AcademyAccess>
-              <AcademyCourses />
-            </AcademyAccess>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/academy/courses/:courseId"
-        element={
-          <ProtectedRoute>
-            <AcademyAccess>
-              <CourseDetail />
-            </AcademyAccess>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/academy/leaderboard"
-        element={
-          <ProtectedRoute>
-            <AcademyAccess>
-              <AcademyLeaderboard />
-            </AcademyAccess>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/academy/certificates"
-        element={
-          <ProtectedRoute>
-            <AcademyAccess>
-              <AcademyCertificates />
-            </AcademyAccess>
-          </ProtectedRoute>
-        }
-      />
+          <Route element={<AcademyAccess />}>
+            <Route path="/academy/courses" element={<AcademyCourses />} />
+            <Route path="/academy/courses/:courseId" element={<CourseDetail />} />
+            <Route element={<FeatureGate flag="leaderboard" />}>
+              <Route path="/academy/leaderboard" element={<AcademyLeaderboard />} />
+            </Route>
+            <Route path="/academy/certificates" element={<AcademyCertificates />} />
+          </Route>
 
-      <Route
-        path="/admin/verify-students"
-        element={
-          <AdminOnly>
-            <AdminVerifyStudents />
-          </AdminOnly>
-        }
-      />
-      <Route
-        path="/admin/review-outsiders"
-        element={
-          <AdminOnly>
-            <AdminReviewOutsiders />
-          </AdminOnly>
-        }
-      />
-      <Route
-        path="/admin/executives"
-        element={
-          <AdminOnly>
-            <AdminExecutiveManager />
-          </AdminOnly>
-        }
-      />
-      <Route
-        path="/admin/feature-flags"
-        element={
-          <SuperAdminOnly>
-            <AdminFeatureFlags />
-          </SuperAdminOnly>
-        }
-      />
-      <Route
-        path="/admin/audit-logs"
-        element={
-          <SuperAdminOnly>
-            <AdminAuditLogs />
-          </SuperAdminOnly>
-        }
-      />
+          <Route element={<AdminOnly permission="academics" />}>
+            <Route path="/admin/verify-students" element={<AdminVerifyStudents />} />
+            <Route path="/admin/review-outsiders" element={<AdminReviewOutsiders />} />
+          </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+          <Route element={<SuperAdminOnly />}>
+            <Route path="/admin/executives" element={<AdminExecutiveManager />} />
+            <Route path="/admin/feature-flags" element={<AdminFeatureFlags />} />
+            <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </Suspense>
   );
 }

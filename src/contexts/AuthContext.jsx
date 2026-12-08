@@ -1,113 +1,131 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext(null);
 
+async function fetchAccount(uid) {
+  const [profileRes, adminRes, officeRes] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+    supabase.from('super_admins').select('user_id').eq('user_id', uid).maybeSingle(),
+    supabase
+      .from('executive_offices')
+      .select('office_title')
+      .eq('holder_user_id', uid)
+      .eq('is_active', true),
+  ]);
+  if (profileRes.error) console.error('Profile fetch error:', profileRes.error);
+  return {
+    profile: profileRes.data || null,
+    isSuperAdmin: !!adminRes.data,
+    officeTitles: (officeRes.data || []).map((o) => o.office_title),
+  };
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [officeTitles, setOfficeTitles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const currentUid = useRef(null);
 
-  const fetchProfile = useCallback(async (uid) => {
-    if (!uid) {
-      setProfile(null);
-      setIsSuperAdmin(false);
-      return;
-    }
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', uid)
-      .single();
-    if (error && error.code !== 'PGRST116') {
-      console.error('Profile fetch error:', error);
-    }
-    setProfile(data || null);
+  const applyAccount = useCallback((account) => {
+    setProfile(account.profile);
+    setIsSuperAdmin(account.isSuperAdmin);
+    setOfficeTitles(account.officeTitles);
   }, []);
 
-  const checkSuperAdmin = useCallback(async (uid) => {
-    if (!uid) {
-      setIsSuperAdmin(false);
-      return;
-    }
-    const { data } = await supabase
-      .from('super_admins')
-      .select('user_id')
-      .eq('user_id', uid)
-      .maybeSingle();
-    setIsSuperAdmin(!!data);
+  const clearAccount = useCallback(() => {
+    currentUid.current = null;
+    setUser(null);
+    setProfile(null);
+    setIsSuperAdmin(false);
+    setOfficeTitles([]);
   }, []);
+
+  const refreshProfile = useCallback(async () => {
+    if (!currentUid.current) return null;
+    const account = await fetchAccount(currentUid.current);
+    applyAccount(account);
+    return account;
+  }, [applyAccount]);
 
   useEffect(() => {
-    setLoading(true);
-    supabase.auth.getUser().then(({ data: { user }, error }) => {
-      if (error || !user) {
-        setUser(null);
-        setProfile(null);
-        setIsSuperAdmin(false);
-        setLoading(false);
-        return;
+    let cancelled = false;
+
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      const sessionUser = session?.user ?? null;
+      if (sessionUser) {
+        currentUid.current = sessionUser.id;
+        const account = await fetchAccount(sessionUser.id);
+        if (cancelled) return;
+        setUser(sessionUser);
+        applyAccount(account);
       }
-      setUser(user);
-      fetchProfile(user.id);
-      checkSuperAdmin(user.id);
-      setLoading(false);
+      if (!cancelled) setLoading(false);
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          const u = session?.user;
-          setUser(u);
-          if (u) {
-            fetchProfile(u.id);
-            checkSuperAdmin(u.id);
-          }
-          setLoading(false);
-        } else if (event === 'SIGNED_OUT') {
-          setUser(null);
-          setProfile(null);
-          setIsSuperAdmin(false);
-          setLoading(false);
+    // Never await Supabase calls inside this callback (deadlocks supabase-js);
+    // defer to the next tick instead.
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'INITIAL_SESSION') return;
+      setTimeout(async () => {
+        if (cancelled) return;
+        const sessionUser = session?.user ?? null;
+        if (!sessionUser) {
+          clearAccount();
+          return;
         }
-      }
-    );
+        // Tab refocus fires SIGNED_IN again for the same user — ignore it.
+        if (sessionUser.id === currentUid.current && event !== 'USER_UPDATED') return;
+        currentUid.current = sessionUser.id;
+        setUser(sessionUser);
+        const account = await fetchAccount(sessionUser.id);
+        if (!cancelled && currentUid.current === sessionUser.id) applyAccount(account);
+      }, 0);
+    });
 
     return () => {
-      authListener.subscription.unsubscribe();
+      cancelled = true;
+      listener.subscription.unsubscribe();
     };
-  }, [fetchProfile, checkSuperAdmin]);
+  }, [applyAccount, clearAccount]);
+
+  // Loads the account before publishing the user so route guards and redirects
+  // never see a signed-in user with a missing profile.
+  const startSession = async (sessionUser) => {
+    currentUid.current = sessionUser.id;
+    const account = await fetchAccount(sessionUser.id);
+    setUser(sessionUser);
+    applyAccount(account);
+    return account;
+  };
 
   const signUp = async (email, password, fullName, metadata = {}) => {
-    const { data, error } = await supabase.auth.signUp({
+    const result = await supabase.auth.signUp({
       email,
       password,
-      options: {
-        data: {
-          full_name: fullName,
-          ...metadata,
-        },
-      },
+      options: { data: { full_name: fullName, ...metadata } },
     });
-    return { data, error };
+    // A session only exists when email confirmation is disabled.
+    if (!result.error && result.data?.session?.user) {
+      await startSession(result.data.session.user);
+    }
+    return result;
   };
 
   const signIn = async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { data, error };
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data?.user) {
+      return { error: error || new Error('Unable to sign in. Please try again.') };
+    }
+    const account = await startSession(data.user);
+    return { data, error: null, account };
   };
 
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
-    if (!error) {
-      setUser(null);
-      setProfile(null);
-      setIsSuperAdmin(false);
-    }
+    clearAccount();
     return { error };
   };
 
@@ -128,16 +146,15 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     isSuperAdmin,
+    officeTitles,
     signUp,
     signIn,
     signOut,
     updateProfile,
-    refreshProfile: fetchProfile,
+    refreshProfile,
   };
 
-  return (
-    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

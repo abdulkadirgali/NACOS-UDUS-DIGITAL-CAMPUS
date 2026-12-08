@@ -1,12 +1,16 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '../../lib/supabase';
+
 export default function ExecutiveDirectory() {
-  const executives = [
-    { rank: 1, title: 'President', name: 'Executive Name', dept: '12101', verified: true },
-    { rank: 2, title: 'General Secretary', name: 'Executive Name', dept: '12106', verified: true },
-    { rank: 3, title: 'Software Director', name: 'Executive Name', dept: '12101', verified: true },
-    { rank: 4, title: 'Academic Director', name: 'Executive Name', dept: '12107', verified: true },
-    { rank: 5, title: 'PRO', name: 'Executive Name', dept: '12106', verified: true },
-    { rank: 6, title: 'Welfare Director', name: 'Executive Name', dept: '12101', verified: true },
-  ];
+  const [offices, setOffices] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.rpc('get_executive_directory').then(({ data }) => {
+      setOffices(data || []);
+      setLoading(false);
+    });
+  }, []);
 
   return (
     <div className="px-4 py-12 md:px-6 lg:px-8">
@@ -14,27 +18,51 @@ export default function ExecutiveDirectory() {
         Executive Directory
       </h1>
       <div className="max-w-5xl mx-auto">
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {executives.map((e) => (
-            <div key={e.rank} className="card">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-12 h-12 rounded-full bg-nacos-gold/10 flex items-center justify-center text-nacos-gold font-bold">
-                  {e.rank}
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <div className="w-8 h-8 rounded-full bg-nacos-emerald animate-pulse" />
+          </div>
+        ) : offices.length === 0 ? (
+          <div className="card p-8 text-center text-dark-500 dark:text-dark-400">
+            The executive council has not been published yet.
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {offices.map((o) => {
+              const photo = o.photo_url || o.avatar_url;
+              return (
+                <div key={o.office_id} className="card">
+                  <div className="flex items-center gap-4 mb-4">
+                    {photo ? (
+                      <img src={photo} alt="" className="w-12 h-12 rounded-full object-cover" />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-nacos-gold/10 flex items-center justify-center text-nacos-gold font-bold">
+                        {o.office_rank}
+                      </div>
+                    )}
+                    <div>
+                      <h3 className="font-bold text-dark-900 dark:text-white">
+                        {o.holder_name || 'Vacant'}
+                      </h3>
+                      {o.holder_department && (
+                        <span className="text-sm font-mono text-dark-600 dark:text-dark-300">{o.holder_department}</span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-dark-600 dark:text-dark-300 text-sm font-medium">{o.office_title}</p>
+                  {o.manifesto && (
+                    <p className="text-dark-500 dark:text-dark-400 text-xs mt-2 line-clamp-3">{o.manifesto}</p>
+                  )}
+                  {o.holder_id && (
+                    <span className="inline-flex items-center gap-1 mt-3 text-xs text-nacos-emerald font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-nacos-emerald" /> Verified
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <h3 className="font-bold text-dark-900 dark:text-white">{e.name}</h3>
-                  <span className="text-sm font-mono text-dark-600 dark:text-dark-300">{e.dept}</span>
-                </div>
-              </div>
-              <p className="text-dark-600 dark:text-dark-300 text-sm font-medium">{e.title}</p>
-              {e.verified && (
-                <span className="inline-flex items-center gap-1 mt-3 text-xs text-nacos-emerald font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-nacos-emerald" /> Verified
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,20 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const times = ['8:00 AM', '10:00 AM', '12:00 PM', '2:00 PM', '4:00 PM'];
 
 export default function Timetable() {
-  const [timetable, setTimetable] = useState({});
+  const { user } = useAuth();
+  const storageKey = `nacos-timetable-${user?.id || 'guest'}`;
+  const [timetable, setTimetable] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey)) || {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem(storageKey, JSON.stringify(timetable));
+  }, [storageKey, timetable]);
 
   const addClass = (day, time) => {
-    const title = prompt('Enter course code (e.g., CSC 301):');
-    const venue = prompt('Enter venue (e.g., LT1):');
-    if (title && venue) {
-      setTimetable({
-        ...timetable,
-        [`${day}-${time}`]: { title, venue },
-      });
+    const key = `${day}-${time}`;
+    const existing = timetable[key];
+    if (existing && window.confirm(`Remove ${existing.title} from ${day} ${time}?`)) {
+      const { [key]: _removed, ...rest } = timetable;
+      setTimetable(rest);
+      return;
     }
+    if (existing) return;
+    const title = window.prompt('Enter course code (e.g., CSC 301):')?.trim();
+    if (!title) return;
+    const venue = window.prompt('Enter venue (e.g., LT1):')?.trim();
+    if (!venue) return;
+    setTimetable({ ...timetable, [key]: { title, venue } });
   };
 
   return (

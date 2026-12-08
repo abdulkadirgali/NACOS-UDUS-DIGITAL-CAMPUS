@@ -1,58 +1,31 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { User, Mail, Lock, ArrowRight } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import { useRBAC } from '../../hooks/useRBAC';
+import Alert from '../../components/common/Alert';
 
 export default function Login() {
-  const navigate = useNavigate();
-  const [form, setForm] = useState({
-    email: '',
-    password: '',
-  });
+  const location = useLocation();
+  const { signIn, user } = useAuth();
+  const { homePath } = useRBAC();
+  const [form, setForm] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Already signed in (or just signed in): go back where the user came from, else their home.
+  if (user) {
+    const from = location.state?.from?.pathname;
+    return <Navigate to={from && from !== '/login' ? from : homePath} replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({
-      email: form.email,
-      password: form.password,
-    });
-
+    const { error: signInError } = await signIn(form.email.trim(), form.password);
     setLoading(false);
-    if (signInError) {
-      setError(signInError.message);
-      return;
-    }
-
-    const user = data.user;
-    if (!user) {
-      setError('Unable to sign in. Please try again.');
-      return;
-    }
-
-    // Role-based redirect after login
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role_type, status')
-      .eq('id', user.id)
-      .single();
-
-    const role = profile?.role_type;
-    const status = profile?.status;
-
-    let to = '/';
-    if (role === 'super_admin' || role === 'executive' || role === 'moderator') {
-      to = '/admin/executives';
-    } else if (role === 'student') {
-      to = status === 'active' ? '/dashboard' : '/student/pending-verification';
-    } else if (role === 'outsider') {
-      to = status === 'active' ? '/academy/courses' : '/';
-    }
-    navigate(to, { replace: true });
+    if (signInError) setError(signInError.message);
   };
 
   return (
@@ -65,21 +38,22 @@ export default function Login() {
           </div>
           <p className="text-dark-600 dark:text-dark-300 mb-6 text-sm">
             Sign in to access your portal. Open to verified Students, Executives,
-            Outsiders, and Super Admins.
+            Academy learners, and Super Admins.
           </p>
-          {error && (
-            <div className="mb-6 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm">
-              {error}
-            </div>
-          )}
+          <Alert type="error" className="mb-6">{error}</Alert>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Mail className="w-5 h-5 text-dark-400 shrink-0" />
-                <label className="block text-sm font-medium text-dark-700 dark:text-dark-300">Email address</label>
+                <label htmlFor="login-email" className="block text-sm font-medium text-dark-700 dark:text-dark-300">
+                  Email address
+                </label>
               </div>
               <input
+                id="login-email"
                 type="email"
+                required
+                autoComplete="email"
                 className="input-field w-full"
                 placeholder="student@udus.edu.ng"
                 value={form.email}
@@ -89,10 +63,15 @@ export default function Login() {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Lock className="w-5 h-5 text-dark-400 shrink-0" />
-                <label className="block text-sm font-medium text-dark-700 dark:text-dark-300">Password</label>
+                <label htmlFor="login-password" className="block text-sm font-medium text-dark-700 dark:text-dark-300">
+                  Password
+                </label>
               </div>
               <input
+                id="login-password"
                 type="password"
+                required
+                autoComplete="current-password"
                 className="input-field w-full"
                 placeholder="••••••••"
                 value={form.password}
@@ -111,14 +90,17 @@ export default function Login() {
               )}
             </button>
           </form>
-          <div className="mt-6 text-center">
-            <p className="text-sm text-dark-600 dark:text-dark-300">
-              Don't have an account?{' '}
-              <Link
-                to="/student/register"
-                className="text-nacos-emerald hover:underline font-medium"
-              >
+          <div className="mt-6 text-center space-y-2 text-sm text-dark-600 dark:text-dark-300">
+            <p>
+              New NACOS student?{' '}
+              <Link to="/student/register" className="text-nacos-emerald hover:underline font-medium">
                 Register here
+              </Link>
+            </p>
+            <p>
+              Approved Academy learner?{' '}
+              <Link to="/academy/signup" className="text-nacos-gold hover:underline font-medium">
+                Create your account
               </Link>
             </p>
           </div>

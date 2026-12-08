@@ -1,32 +1,43 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import { ToggleRight, ToggleLeft } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import Alert from '../../components/common/Alert';
 
-const defaultFlags = [
-  { name: 'cbt_practice', label: 'CBT Practice Exams', desc: 'Allow students to take timed CBT exams' },
-  { name: 'academy_enrollment', label: 'Academy Enrollment', desc: 'Allow new academy course enrollments' },
-  { name: 'student_verification', label: 'Student Verification', desc: 'Allow admin to verify pending students' },
-  { name: 'complaints_box', label: 'Complaints Box', desc: 'Allow students to submit support tickets' },
-  { name: 'resource_centre', label: 'Resource Centre', desc: 'Allow access to resource links' },
-];
+const humanize = (name) =>
+  name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 export default function FeatureFlags() {
-  const [flags, setFlags] = useState(defaultFlags.map(f => ({ ...f, is_enabled: true })));
+  const [flags, setFlags] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    supabase.from('feature_flags').select('*').then(({ data }) => {
-      if (data) {
-        setFlags(data);
-      }
-      setLoading(false);
-    });
+    supabase
+      .from('feature_flags')
+      .select('*')
+      .order('flag_name')
+      .then(({ data, error: fetchError }) => {
+        if (fetchError) setError(fetchError.message);
+        setFlags(data || []);
+        setLoading(false);
+      });
   }, []);
 
   const toggleFlag = async (flag) => {
-    const newEnabled = !flag.is_enabled;
-    await supabase.from('feature_flags').update({ is_enabled: newEnabled }).eq('flag_name', flag.flag_name);
-    setFlags(flags.map((f) => (f.flag_name === flag.flag_name ? { ...f, is_enabled: newEnabled } : f)));
+    const next = !flag.is_enabled;
+    setBusy(flag.flag_name);
+    setError('');
+    const { error: updateError } = await supabase
+      .from('feature_flags')
+      .update({ is_enabled: next })
+      .eq('flag_name', flag.flag_name);
+    setBusy(null);
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+    setFlags((prev) => prev.map((f) => (f.flag_name === flag.flag_name ? { ...f, is_enabled: next } : f)));
   };
 
   if (loading) {
@@ -46,21 +57,33 @@ export default function FeatureFlags() {
       <p className="text-dark-600 dark:text-dark-300">
         Super admins can enable/disable platform features globally.
       </p>
+      <Alert type="error">{error}</Alert>
+      {flags.length === 0 && (
+        <div className="card p-8 text-center text-dark-500 dark:text-dark-400">
+          No feature flags found. Run supabase/seed.sql to create them.
+        </div>
+      )}
       <div className="space-y-3">
         {flags.map((flag) => (
-          <div key={flag.flag_name} className="card p-4 flex justify-between items-center">
+          <div key={flag.flag_name} className="card p-4 flex justify-between items-center gap-4">
             <div>
-              <h3 className="font-bold text-dark-900 dark:text-white">{flag.label}</h3>
-              <p className="text-dark-600 dark:text-dark-300 text-sm">{flag.desc}</p>
+              <h3 className="font-bold text-dark-900 dark:text-white">{humanize(flag.flag_name)}</h3>
+              <p className="text-dark-600 dark:text-dark-300 text-sm">{flag.description}</p>
             </div>
             <button
               onClick={() => toggleFlag(flag)}
-              className={`w-14 h-7 rounded-full transition-colors ${flag.is_enabled ? 'bg-nacos-emerald' : 'bg-dark-300 dark:bg-dark-600'}`}
+              disabled={busy === flag.flag_name}
+              role="switch"
+              aria-checked={flag.is_enabled}
+              aria-label={`Toggle ${humanize(flag.flag_name)}`}
+              className={`shrink-0 w-14 h-7 rounded-full transition-colors flex items-center justify-center disabled:opacity-60 ${
+                flag.is_enabled ? 'bg-nacos-emerald' : 'bg-dark-300 dark:bg-dark-600'
+              }`}
             >
               {flag.is_enabled ? (
-                <ToggleRight className="w-4 h-4 text-white ml-2" />
+                <ToggleRight className="w-5 h-5 text-white" />
               ) : (
-                <ToggleLeft className="w-4 h-4 text-white -mr-1" />
+                <ToggleLeft className="w-5 h-5 text-white" />
               )}
             </button>
           </div>

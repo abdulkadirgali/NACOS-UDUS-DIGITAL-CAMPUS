@@ -1,6 +1,3 @@
-import { Link } from 'react-router-dom';
-import { GraduationCap, Users, ShieldCheck, MapPin } from 'lucide-react';
-
 export default function About() {
   return (
     <div className="space-y-12 px-4 py-12 md:px-6 lg:px-8">

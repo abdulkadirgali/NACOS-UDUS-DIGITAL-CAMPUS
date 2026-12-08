@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import { Link as LuLink, MessageCircle, Send } from 'lucide-react';
+import { MessageCircle, Send } from 'lucide-react';
+
+// Only http(s) invite links are rendered as clickable anchors.
+const safeUrl = (url) => (/^https?:\/\//i.test(url) ? url : '#');
 
 export default function ClassLinks() {
   const { profile } = useAuth();
@@ -9,7 +12,10 @@ export default function ClassLinks() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!profile?.department || !profile?.level) return;
+    if (!profile?.department || !profile?.level) {
+      setLoading(false);
+      return;
+    }
     supabase
       .from('class_links')
       .select('*')
@@ -69,7 +75,7 @@ export default function ClassLinks() {
                 </p>
               </div>
               <a
-                href={link.invite_url}
+                href={safeUrl(link.invite_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2 bg-nacos-emerald text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 transition-colors"

@@ -1,7 +1,22 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, GraduationCap, ShieldCheck, Users } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 
 export default function Home() {
+  const [announcements, setAnnouncements] = useState([]);
+
+  useEffect(() => {
+    supabase
+      .from('announcements')
+      .select('id, title, created_at')
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+      .order('is_pinned', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(3)
+      .then(({ data }) => setAnnouncements(data || []));
+  }, []);
+
   return (
     <div className="space-y-12">
       <section className="px-4 py-12 md:px-6 lg:px-8">
@@ -70,21 +85,27 @@ export default function Home() {
       <section className="px-4 py-12">
         <div className="max-w-7xl mx-auto">
           <h2 className="text-2xl font-bold text-dark-900 dark:text-white mb-8">Recent Announcements</h2>
-          <div className="grid md:grid-cols-3 gap-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="card">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-nacos-gold/10 flex items-center justify-center text-nacos-gold">
-                    <span className="text-xs font-bold">A</span>
+          {announcements.length === 0 ? (
+            <p className="text-dark-500 dark:text-dark-400">No announcements yet.</p>
+          ) : (
+            <div className="grid md:grid-cols-3 gap-4">
+              {announcements.map((a) => (
+                <Link to="/announcements" key={a.id} className="card">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 shrink-0 rounded-full bg-nacos-gold/10 flex items-center justify-center text-nacos-gold">
+                      <span className="text-xs font-bold">A</span>
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-dark-900 dark:text-white">{a.title}</h4>
+                      <p className="text-xs text-dark-500 dark:text-dark-400 mt-1">
+                        {new Date(a.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="font-semibold text-dark-900 dark:text-white">Announcement {i}</h4>
-                    <p className="text-xs text-dark-500 dark:text-dark-400 mt-1">Today</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

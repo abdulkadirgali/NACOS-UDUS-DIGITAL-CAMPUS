@@ -69,7 +69,8 @@
 - `src/pages/student/` — Register, PendingVerification, Dashboard, Timetable, CGPACalculator, ClassLinks, Complaints, CBT
 - `src/pages/academy/` — Apply, Courses, CourseDetail, Leaderboard, Certificates
 - `src/pages/admin/` — VerifyStudents, ReviewOutsiders, ExecutiveManager, FeatureFlags, AuditLogs
-- `src/App.jsx` — Full routing with lazy loading and role guards
+- `src/App.jsx` — Routing with lazy loading, `PublicLayout`/`PortalLayout` and role guards (`src/components/common/ProtectedRoute.jsx`)
+- `src/lib/access.js` — Single source of truth for permissions (mirrors the exact-title office checks in SQL)
 
 ### Configuration
 - `vite.config.js` — `sourcemap: false` (production source code not exposed)
@@ -85,7 +86,16 @@
 1. Create a new Supabase project at https://supabase.com
 2. Open the SQL Editor in the Supabase Dashboard
 3. Run the full contents of `supabase/migrations/0001_initial_schema.sql`
-4. Verify all 23 tables, RLS policies, triggers, and functions were created successfully
+4. Run `supabase/migrations/0002_security_and_features.sql` (safe to re-run). It **must** be applied:
+   - grants table/function privileges to the `anon`/`authenticated` API roles (without it every API call fails with `42501 permission denied`)
+   - fixes privilege-escalation holes (self-approval, client-chosen role at signup, over-broad office matching, public certificate listing, forged CBT attempts)
+   - adds the RPCs the app calls: `review_academy_application`, `assign_executive_office`, `get_executive_directory`, `verify_certificate`, `get_leaderboard`
+5. Verify all 23 tables, RLS policies, triggers, and functions were created successfully
+
+### Outsider (Academy) onboarding flow
+1. Learner submits `/academy/apply` (public form)
+2. A Software/Academic Director approves it in `/admin/review-outsiders`
+3. Learner creates their account at `/academy/signup` using the **same email**; the signup trigger sees the approved application and creates the profile as `outsider` / `active`
 
 ### Step 2: Seed Data ✅ COMPLETED (`supabase/seed.sql` created)
 1. Run `supabase/seed.sql` in the Supabase SQL Editor to seed:

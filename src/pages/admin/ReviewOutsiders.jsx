@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
+import { User } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { User, Clock, Check, X } from 'lucide-react';
+import Alert from '../../components/common/Alert';
 
 export default function ReviewOutsiders() {
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     supabase
@@ -12,19 +16,29 @@ export default function ReviewOutsiders() {
       .select('*')
       .eq('status', 'pending')
       .order('created_at', { ascending: true })
-      .then(({ data }) => {
+      .then(({ data, error: fetchError }) => {
+        if (fetchError) setError(fetchError.message);
         setApps(data || []);
         setLoading(false);
       });
   }, []);
 
-  const review = async (id, approve) => {
-    const { error } = await supabase
-      .from('academy_applications')
-      .update({ status: approve ? 'approved' : 'rejected', reviewed_at: new Date().toISOString() })
-      .eq('id', id);
-    if (!error) {
-      setApps(apps.filter((a) => a.id !== id));
+  const review = async (app, approve) => {
+    setBusyId(app.id);
+    setError('');
+    setNotice('');
+    const { error: rpcError } = await supabase.rpc('review_academy_application', {
+      p_application_id: app.id,
+      p_approve: approve,
+    });
+    setBusyId(null);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    setApps((prev) => prev.filter((a) => a.id !== app.id));
+    if (approve) {
+      setNotice(`${app.full_name} approved. They can now create an account at /academy/signup with ${app.email}.`);
     }
   };
 
@@ -45,6 +59,8 @@ export default function ReviewOutsiders() {
       <p className="text-dark-600 dark:text-dark-300">
         Review NACOS Academy applications from external learners.
       </p>
+      <Alert type="error">{error}</Alert>
+      <Alert type="success">{notice}</Alert>
       {apps.length === 0 ? (
         <div className="card p-8 text-center">
           <p className="text-dark-500 dark:text-dark-400">No pending applications.</p>
@@ -52,8 +68,8 @@ export default function ReviewOutsiders() {
       ) : (
         <div className="space-y-3">
           {apps.map((app) => (
-            <div key={app.id} className="card p-4 flex justify-between items-start">
-              <div className="flex-1">
+            <div key={app.id} className="card p-4 flex flex-wrap justify-between items-start gap-3">
+              <div className="flex-1 min-w-[14rem]">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-8 h-8 rounded-full bg-nacos-gold/10 flex items-center justify-center text-nacos-gold">
                     <User className="w-4 h-4" />
@@ -64,23 +80,21 @@ export default function ReviewOutsiders() {
                     <span className="text-xs font-mono text-dark-600 dark:text-dark-300 block">{app.phone}</span>
                   </div>
                 </div>
-                <p className="text-dark-600 dark:text-dark-300 text-sm mb-2">
-                  Track: {app.track_slug}
-                </p>
-                <p className="text-dark-600 dark:text-dark-300 text-sm line-clamp-2">
-                  {app.learning_goal}
-                </p>
+                <p className="text-dark-600 dark:text-dark-300 text-sm mb-2">Track: {app.track_slug}</p>
+                <p className="text-dark-600 dark:text-dark-300 text-sm">{app.learning_goal}</p>
               </div>
               <div className="flex gap-2">
                 <button
-                  onClick={() => review(app.id, true)}
-                  className="px-4 py-2 bg-nacos-emerald text-white rounded-lg text-sm font-semibold hover:bg-emerald-700"
+                  onClick={() => review(app, true)}
+                  disabled={busyId === app.id}
+                  className="px-4 py-2 bg-nacos-emerald text-white rounded-lg text-sm font-semibold hover:bg-nacos-emeraldDark disabled:opacity-60"
                 >
                   Approve
                 </button>
                 <button
-                  onClick={() => review(app.id, false)}
-                  className="px-4 py-2 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg text-sm font-semibold hover:bg-red-200 dark:hover:bg-red-800"
+                  onClick={() => review(app, false)}
+                  disabled={busyId === app.id}
+                  className="px-4 py-2 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg text-sm font-semibold hover:bg-red-200 dark:hover:bg-red-800 disabled:opacity-60"
                 >
                   Reject
                 </button>

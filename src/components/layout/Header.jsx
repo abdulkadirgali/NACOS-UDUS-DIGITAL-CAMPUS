@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, X, LogOut } from 'lucide-react';
 import ThemeToggle from '../common/ThemeToggle';
+import { useAuth } from '../../contexts/AuthContext';
+import { useRBAC } from '../../hooks/useRBAC';
+import { publicLinks } from './navConfig';
 
 function LogoNacos() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="h-8 w-8"
+      className="h-8 w-8 text-nacos-emerald"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -25,35 +28,31 @@ function LogoNacos() {
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
-
-  const navItems = [
-    { path: '/', label: 'Home' },
-    { path: '/about', label: 'About' },
-    { path: '/departments', label: 'Departments' },
-    { path: '/announcements', label: 'Announcements' },
-    { path: '/events', label: 'Events' },
-    { path: '/executives', label: 'Executives' },
-    { path: '/verify', label: 'Verify Cert' },
-  ];
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const { homePath } = useRBAC();
 
   const isActive = (path) => location.pathname === path;
+  const closeMenu = () => setMobileMenuOpen(false);
+
+  const handleSignOut = async () => {
+    closeMenu();
+    await signOut();
+    navigate('/', { replace: true });
+  };
 
   return (
     <header className="sticky top-0 z-40 bg-white/90 dark:bg-dark-900/90 backdrop-blur border-b border-dark-100 dark:border-dark-700">
-      <div className="flex items-center justify-between px-4 py-3">
-        <Link
-          to="/"
-          className="flex items-center gap-2"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <LogoNacos className="text-nacos-emerald" />
+      <div className="flex items-center justify-between px-4 h-16">
+        <Link to="/" className="flex items-center gap-2" onClick={closeMenu}>
+          <LogoNacos />
           <span className="font-display font-bold text-xl tracking-tight text-dark-900 dark:text-white">
             NACOS UDUS
           </span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-6">
-          {navItems.map((item) => (
+        <nav className="hidden lg:flex items-center gap-6">
+          {publicLinks.map((item) => (
             <Link
               key={item.path}
               to={item.path}
@@ -66,29 +65,39 @@ export default function Header() {
               {item.label}
             </Link>
           ))}
-          <ThemeToggle />
-          <Link
-            to="/student/register"
-            className="btn-primary hidden md:block"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            Student Portal
-          </Link>
-          <Link
-            to="/academy/apply"
-            className="btn-gold hidden md:block"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            Apply to Academy
-          </Link>
-        </div>
+        </nav>
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <div className="hidden lg:flex items-center gap-2">
+            {user ? (
+              <>
+                <Link to={homePath} className="btn-primary !px-4 !py-2 text-sm">
+                  My Portal
+                </Link>
+                <button
+                  onClick={handleSignOut}
+                  className="flex items-center gap-1 px-3 py-2 text-sm font-medium text-dark-600 dark:text-dark-300 hover:text-red-600"
+                >
+                  <LogOut className="w-4 h-4" /> Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="btn-primary !px-4 !py-2 text-sm">
+                  Sign in
+                </Link>
+                <Link to="/academy/apply" className="btn-gold !px-4 !py-2 text-sm">
+                  Apply to Academy
+                </Link>
+              </>
+            )}
+          </div>
           <button
-            className="md:hidden p-2 rounded-lg bg-dark-100 dark:bg-dark-700 text-dark-600 dark:text-white"
+            className="lg:hidden p-2 rounded-lg bg-dark-100 dark:bg-dark-700 text-dark-600 dark:text-white"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Toggle menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -96,33 +105,60 @@ export default function Header() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white dark:bg-dark-900 border-b border-dark-100 dark:border-dark-700">
-          <div className="p-4 space-y-3">
-            {navItems.map((item) => (
+        <div className="lg:hidden bg-white dark:bg-dark-900 border-b border-dark-100 dark:border-dark-700 max-h-[calc(100vh-4rem)] overflow-y-auto">
+          <div className="p-4 space-y-2">
+            {publicLinks.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
                 className="block px-4 py-2 text-dark-600 dark:text-dark-300 hover:bg-dark-50 dark:hover:bg-dark-800 rounded-xl transition-colors"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={closeMenu}
               >
                 {item.label}
               </Link>
             ))}
-            <div className="pt-4">
-              <Link
-                to="/student/register"
-                className="block w-full py-3 bg-nacos-emerald text-white text-center rounded-xl font-semibold"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Student Portal
-              </Link>
-              <Link
-                to="/academy/apply"
-                className="block w-full mt-2 py-3 bg-nacos-gold text-white text-center rounded-xl font-semibold"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Apply to Academy
-              </Link>
+            <div className="pt-4 space-y-2">
+              {user ? (
+                <>
+                  <Link
+                    to={homePath}
+                    className="block w-full py-3 bg-nacos-emerald text-white text-center rounded-xl font-semibold"
+                    onClick={closeMenu}
+                  >
+                    My Portal
+                  </Link>
+                  <button
+                    onClick={handleSignOut}
+                    className="block w-full py-3 border border-dark-200 dark:border-dark-600 text-dark-700 dark:text-dark-300 text-center rounded-xl font-semibold"
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="block w-full py-3 bg-nacos-emerald text-white text-center rounded-xl font-semibold"
+                    onClick={closeMenu}
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/student/register"
+                    className="block w-full py-3 border border-nacos-emerald text-nacos-emerald text-center rounded-xl font-semibold"
+                    onClick={closeMenu}
+                  >
+                    Student Registration
+                  </Link>
+                  <Link
+                    to="/academy/apply"
+                    className="block w-full py-3 bg-nacos-gold text-white text-center rounded-xl font-semibold"
+                    onClick={closeMenu}
+                  >
+                    Apply to Academy
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
