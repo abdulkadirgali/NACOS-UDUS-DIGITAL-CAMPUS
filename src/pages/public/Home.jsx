@@ -28,6 +28,10 @@ export default function Home() {
               Apply to Academy <ArrowRight className="w-5 h-5 ml-2 inline" />
             </Link>
           </div>
+          <p className="mt-6 text-sm text-dark-500 dark:text-dark-400 text-center">
+            Already have an account?{' '}
+            <Link to="/login" className="text-nacos-emerald hover:underline font-medium">Sign in</Link>
+          </p>
         </div>
       </section>
 

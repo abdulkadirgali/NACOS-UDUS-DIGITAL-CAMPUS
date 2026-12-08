@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { User, Mail, Lock } from 'lucide-react';
 
@@ -138,6 +138,10 @@ export default function StudentRegister() {
               {loading ? 'Creating account...' : 'Register & Await Verification'}
             </button>
           </form>
+          <div className="mt-6 text-center text-sm">
+            Already have an account?{' '}
+            <Link to="/login" className="text-nacos-emerald hover:underline font-medium">Sign in</Link>
+          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { useRBAC } from './hooks/useRBAC';
@@ -93,7 +93,8 @@ function App() {
   }
 
   return (
-    <Routes>
+    <Suspense fallback={<SkeletonLoader className="flex h-screen items-center justify-center" />}>
+      <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/about" element={<About />} />
       <Route path="/departments" element={<Departments />} />
@@ -104,6 +105,7 @@ function App() {
 
       <Route path="/student/register" element={<StudentRegister />} />
       <Route path="/student/login" element={<StudentLogin />} />
+      <Route path="/login" element={<StudentLogin />} />
       <Route path="/student/pending-verification" element={<PendingVerification />} />
 
       <Route
@@ -262,6 +264,7 @@ function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
 
