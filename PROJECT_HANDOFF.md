@@ -6,7 +6,7 @@
 **Stack:** React + Vite + Tailwind CSS + Supabase (PostgreSQL, Auth, Storage) + Cloudflare Pages  
 **Budget:** $0/month (100% free-tier architecture)  
 **Deployment:** Static site on Cloudflare Pages  
-**File Storage Strategy:** All heavy study materials (PDFs, videos) stored as external Google Drive / YouTube links — never uploaded to Supabase Storage. Only compressed avatars/executive portraits (< 200 KB) go to Supabase Storage.
+**File Storage Strategy:** Study materials can be shared as external links or uploaded to the private Supabase `materials` bucket (up to 10 MB per file). External sharing permissions are controlled by the external provider.
 
 ## Audience & Dual Onboarding Rules
 
@@ -74,7 +74,7 @@
 
 ### Configuration
 - `vite.config.js` — `sourcemap: false` (production source code not exposed)
-- `tailwind.config.js` — NACOS color palette (Emerald `#059669`, White `#FFFFFF`, Gold `#D97706`), dark mode
+- `tailwind.config.js` — warm paper `#F6F4ED`, ink `#151B18`, green accent `#17604A`, and dark mode. Display and body fonts are Fraunces and Source Sans 3.
 - `public/_headers` — Strict CSP headers with `connect-src` and `img-src` allowing `https://*.supabase.co`
 - `.env.example` — Template for `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
 - `package.json` — Dependencies: `@supabase/supabase-js`, `lucide-react`, `clsx`, `tailwind-merge`, `framer-motion`, `react-markdown`, `jspdf`, `react`, `react-dom`, `react-router-dom`, `date-fns`
@@ -86,13 +86,22 @@
 1. Create a new Supabase project at https://supabase.com
 2. Open the SQL Editor in the Supabase Dashboard
 3. Run the full contents of `supabase/migrations/0001_initial_schema.sql`
-4. Run `supabase/migrations/0002_security_and_features.sql` (safe to re-run). It **must** be applied:
+4. Run `supabase/migrations/0002_security_and_features.sql`. It **must** be applied:
    - grants table/function privileges to the `anon`/`authenticated` API roles (without it every API call fails with `42501 permission denied`)
    - fixes privilege-escalation holes (self-approval, client-chosen role at signup, over-broad office matching, public certificate listing, forged CBT attempts)
    - adds the RPCs the app calls: `review_academy_application`, `assign_executive_office`, `get_executive_directory`, `verify_certificate`, `get_leaderboard`
-5. Run `supabase/migrations/0003_staff_tools.sql` (safe to re-run) — RPCs for class representatives and the complaints inbox
-6. Run `supabase/migrations/0004_cohort_tools.sql` (safe to re-run) — shared cohort timetable, cohort delegates, uploaded materials (private `materials` storage bucket, 10 MB per file) and the admin user-editing rules
-7. Verify all tables, RLS policies, triggers, and functions were created successfully
+5. Run `supabase/migrations/0003_staff_tools.sql` — RPCs for class representatives and the complaints inbox
+6. Run `supabase/migrations/0004_cohort_tools.sql` — shared cohort timetable, cohort delegates, uploaded materials (private `materials` storage bucket, 10 MB per file) and the admin user-editing rules
+7. After testing in a disposable Supabase project, run `supabase/migrations/0005_staff_and_material_access.sql` — require active staff profiles and restrict material access to the student's cohort (plus all-level materials). Authorized academic staff and cohort editors retain their assigned access.
+8. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
+
+Uploaded files use `{department}/{level}/{uuid}-{filename}` paths. Resource rows with
+no level can be shared across levels in the same department; department must be set.
+External links, including Google Drive links, remain subject to the external provider's
+sharing settings and cannot be protected by Supabase RLS once disclosed. Suspending a
+profile removes the covered database privileges but does not revoke Supabase Auth sessions.
+`npm test` exercises the migrations and RLS with a disposable PostgreSQL-compatible
+engine and simulated Auth/Storage schemas. It does not test the hosted Supabase services.
 
 ### Staff tools (who can do what)
 | Page | Who |
@@ -152,7 +161,7 @@ Password reset needs the Supabase **Site URL / Redirect URLs** (Authentication �
 
 | Decision | Rationale |
 |----------|-----------|
-| External Google Drive/YouTube links for PDFs/videos | $0/month — Supabase Storage free tier is too limited for large files |
+| External links or uploads up to 10 MB | Give cohorts a choice while limiting storage usage; external link privacy depends on the provider |
 | `security definer` helper functions for RLS | Prevents infinite recursion (42P17) when policies cross-reference tables |
 | `submit_cbt_attempt()` RPC with `security definer` | Anti-cheating: correct answers never exposed to browser; scores computed server-side |
 | `sourcemap: false` in production | Prevents source code exposure in browser DevTools |

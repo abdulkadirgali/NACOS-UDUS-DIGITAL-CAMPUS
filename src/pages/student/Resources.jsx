@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, FileText, Video, Link as LinkIcon, Image, Search, Paperclip } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { useRBAC } from '../../hooks/useRBAC';
 import { LEVELS, DEPARTMENTS } from '../../lib/constants';
 import Alert from '../../components/common/Alert';
 
@@ -12,6 +13,7 @@ const safeUrl = (url) => (/^https?:\/\//i.test(url || '') ? url : null);
 
 export default function Resources() {
   const { profile } = useAuth();
+  const { canManageMaterials } = useRBAC();
   const [resources, setResources] = useState([]);
   const [level, setLevel] = useState(profile?.level || 'all');
   const [query, setQuery] = useState('');
@@ -60,7 +62,7 @@ export default function Resources() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <h1 className="font-display text-3xl md:text-4xl font-bold text-dark-900 dark:text-white">Resource Centre</h1>
       <p className="text-dark-600 dark:text-dark-300">
-        Study materials shared by your class representatives and the academic team
+        Materials for your level and all-level materials, shared by your class representatives and the academic team
         {profile?.department ? ` for ${DEPARTMENTS[profile.department] || profile.department}` : ''}.
       </p>
       <Alert type="error">{error}</Alert>
@@ -76,12 +78,14 @@ export default function Resources() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <select className="input-field !w-auto !py-2 text-sm" aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
-          <option value="all">All levels</option>
-          {LEVELS.map((l) => (
-            <option key={l} value={l}>{l}</option>
-          ))}
-        </select>
+        {canManageMaterials && (
+          <select className="input-field !w-auto !py-2 text-sm" aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
+            <option value="all">All levels</option>
+            {LEVELS.map((l) => (
+              <option key={l} value={l}>{l}</option>
+            ))}
+          </select>
+        )}
       </div>
 
       {loading ? (

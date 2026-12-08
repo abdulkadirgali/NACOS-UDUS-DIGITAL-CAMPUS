@@ -25,7 +25,7 @@ export default function DesktopSidebar() {
     : (rbac.role || 'member').replace('_', ' ');
 
   return (
-    <aside className="hidden md:flex md:w-72 flex-col fixed left-0 top-16 h-[calc(100vh-4rem)] border-r border-dark-100 dark:border-dark-700 bg-white dark:bg-dark-900 z-30">
+    <aside className="hidden md:flex md:w-72 flex-col fixed left-0 top-16 h-[calc(100vh-4rem)] border-r border-dark-200 dark:border-dark-700 bg-dark-50 dark:bg-dark-900 z-30">
       <nav className="flex-1 px-4 py-4 space-y-6 overflow-y-auto">
         {sections.map((section) => (
           <div key={section.title} className="space-y-1">
@@ -40,9 +40,7 @@ export default function DesktopSidebar() {
                   to={item.path}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors text-sm font-medium ${
                     isActive(item.path)
-                      ? section.title === 'Administration'
-                        ? 'bg-nacos-gold/10 text-nacos-goldDark border border-nacos-gold/20'
-                        : 'bg-nacos-emerald/10 text-nacos-emerald border border-nacos-emerald/20'
+                      ? 'bg-nacos-emerald/10 text-nacos-emerald'
                       : 'text-dark-600 dark:text-dark-300 hover:bg-dark-50 dark:hover:bg-dark-800'
                   }`}
                 >
@@ -56,10 +54,7 @@ export default function DesktopSidebar() {
       </nav>
 
       <div className="p-4 border-t border-dark-100 dark:border-dark-700">
-        <div className="flex items-center gap-3 p-3 bg-dark-50 dark:bg-dark-800 rounded-xl">
-          <div className="w-8 h-8 shrink-0 rounded-full bg-nacos-emerald/10 flex items-center justify-center text-nacos-emerald">
-            <span className="text-xs font-bold">{displayName.charAt(0).toUpperCase()}</span>
-          </div>
+        <div className="flex items-center gap-3 p-3">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-dark-900 dark:text-white truncate">{displayName}</p>
             <p className="text-xs text-dark-500 dark:text-dark-400 capitalize">{roleLabel}</p>

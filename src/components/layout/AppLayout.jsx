@@ -7,7 +7,7 @@ import MobileBottomNav from './MobileBottomNav';
 export function PublicLayout() {
   const { user } = useAuth();
   return (
-    <div className="min-h-screen bg-dark-50 dark:bg-dark-900 transition-colors duration-300">
+    <div className="min-h-screen bg-dark-50 dark:bg-dark-900 transition-colors duration-200">
       <Header />
       <main className={`min-h-[calc(100vh-4rem)] ${user ? 'pb-20 md:pb-0' : ''}`}>
         <Outlet />
@@ -22,7 +22,7 @@ export function PublicLayout() {
 
 export function PortalLayout() {
   return (
-    <div className="min-h-screen bg-dark-50 dark:bg-dark-900 transition-colors duration-300">
+    <div className="min-h-screen bg-dark-50 dark:bg-dark-900 transition-colors duration-200">
       <Header />
       <DesktopSidebar />
       <main className="md:ml-72 p-4 md:p-6 lg:p-8 pb-24 md:pb-8 min-h-[calc(100vh-4rem)]">

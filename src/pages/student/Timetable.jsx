@@ -164,23 +164,25 @@ export default function Timetable() {
                   <td className="px-4 py-3 text-dark-600 dark:text-dark-300 font-mono text-sm border-b border-dark-100 dark:border-dark-700 whitespace-nowrap">{slot}</td>
                   {DAYS.map((day) => {
                     const entry = entryAt(day, slot);
+                    const details = entry && (
+                      <span className="block bg-nacos-emerald/10 text-nacos-emerald rounded-lg p-2 text-xs font-medium border border-nacos-emerald/20">
+                        <span className="font-bold">{entry.course_code}</span>
+                        {entry.venue && <span className="block text-[10px] opacity-80">{entry.venue}</span>}
+                        {entry.lecturer && <span className="block text-[10px] opacity-70">{entry.lecturer}</span>}
+                      </span>
+                    );
                     return (
-                      <td
-                        key={day}
-                        className={`px-2 py-2 border-b border-dark-100 dark:border-dark-700 text-center h-24 ${
-                          canEdit ? 'cursor-pointer hover:bg-dark-50 dark:hover:bg-dark-800' : ''
-                        }`}
-                        onClick={() => openCell(day, slot)}
-                      >
-                        {entry ? (
-                          <div className="bg-nacos-emerald/10 text-nacos-emerald rounded-lg p-2 text-xs font-medium border border-nacos-emerald/20">
-                            <span className="font-bold">{entry.course_code}</span>
-                            {entry.venue && <span className="block text-[10px] opacity-80">{entry.venue}</span>}
-                            {entry.lecturer && <span className="block text-[10px] opacity-70">{entry.lecturer}</span>}
-                          </div>
-                        ) : (
-                          canEdit && <span className="text-xs text-dark-300 dark:text-dark-600">+ add</span>
-                        )}
+                      <td key={day} className="px-2 py-2 border-b border-dark-100 dark:border-dark-700 text-center h-24">
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => openCell(day, slot)}
+                            aria-label={`${entry ? 'Edit' : 'Add'} ${day} ${slot}${entry ? `, ${entry.course_code}` : ''}`}
+                            className="w-full min-h-20 rounded-lg hover:bg-dark-100 dark:hover:bg-dark-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nacos-emerald transition-colors duration-200"
+                          >
+                            {details || <span className="text-xs text-dark-500 dark:text-dark-300">+ add</span>}
+                          </button>
+                        ) : details}
                       </td>
                     );
                   })}

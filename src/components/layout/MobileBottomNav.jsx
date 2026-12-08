@@ -32,7 +32,7 @@ export default function MobileBottomNav() {
   const linkClass = 'px-4 py-2 text-dark-600 dark:text-dark-300 hover:bg-dark-50 dark:hover:bg-dark-700 rounded-lg';
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-dark-100 dark:border-dark-700 bg-white/95 dark:bg-dark-900/95 backdrop-blur">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-dark-200 dark:border-dark-700 bg-dark-50 dark:bg-dark-900">
       <div className="flex justify-around items-center h-16 px-2">
         {primary.map((item) => {
           const Icon = item.icon;
@@ -64,7 +64,7 @@ export default function MobileBottomNav() {
       </div>
 
       {showMore && (
-        <div className="absolute bottom-[4.5rem] right-2 left-2 max-h-[70vh] overflow-y-auto bg-white dark:bg-dark-800 p-3 rounded-2xl shadow-xl border border-dark-100 dark:border-dark-700">
+        <div className="absolute bottom-[4.5rem] right-2 left-2 max-h-[70vh] overflow-y-auto bg-nacos-white dark:bg-dark-800 p-3 rounded-2xl border border-dark-200 dark:border-dark-700">
           <div className="flex flex-col gap-1">
             {secondary.map((item) => (
               <Link key={item.path} to={item.path} className={linkClass}>

@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, GraduationCap, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
+const sections = [
+  { number: '01', title: 'Student portal', description: 'Find your timetable, class links and course materials.', to: '/student/register' },
+  { number: '02', title: 'NACOS Academy', description: 'Apply for courses and follow your learning progress.', to: '/academy/apply' },
+  { number: '03', title: 'CBT practice', description: 'Practise departmental and GST questions online.', to: '/cbt' },
+];
+
 export default function Home() {
-  const [announcements, setAnnouncements] = useState([]);
+  const [announcements, setAnnouncements] = useState(null);
+  const [announcementError, setAnnouncementError] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     supabase
       .from('announcements')
       .select('id, title, created_at')
@@ -14,99 +22,98 @@ export default function Home() {
       .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(3)
-      .then(({ data }) => setAnnouncements(data || []));
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          setAnnouncementError(true);
+          return;
+        }
+        setAnnouncements(data || []);
+      });
+    return () => { cancelled = true; };
   }, []);
 
   return (
-    <div className="space-y-12">
-      <section className="px-4 py-12 md:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto text-center">
-          <h1 className="font-display text-4xl md:text-6xl font-bold text-dark-900 dark:text-white mb-6 text-balance">
-            NACOS UDUS Digital Campus
-          </h1>
-          <p className="text-lg text-dark-600 dark:text-dark-300 mb-8 max-w-2xl mx-auto leading-relaxed">
-            The official digital hub for the National Association of Computer Science Students,
-            University of UDUS. Student portal, NACOS Academy, CBT practice, and campus tools —
-            built for verified NACOS UDUS students.
+    <div className="max-w-7xl mx-auto px-5 md:px-8">
+      <section className="grid gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(16rem,0.5fr)] lg:gap-16 py-16 md:py-24 lg:py-28">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-nacos-emerald mb-6">
+            NACOS UDUS / Digital campus
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              to="/student/register"
-              className="px-8 py-4 bg-nacos-emerald text-white rounded-xl font-bold text-lg hover:bg-emerald-700 transition-all shadow-lg shadow-emerald/20"
-            >
-              Student Portal <ArrowRight className="w-5 h-5 ml-2 inline" />
+          <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.05] text-dark-900 dark:text-white max-w-3xl">
+            Your campus, in one place.
+          </h1>
+          <p className="text-lg md:text-xl text-dark-600 dark:text-dark-300 mt-7 max-w-xl leading-relaxed">
+            Timetables, class materials, practice exams and Academy courses for the NACOS UDUS community.
+          </p>
+          <div className="flex flex-wrap gap-3 mt-9">
+            <Link to="/student/register" className="btn-primary inline-flex items-center gap-3">
+              Join the student portal <ArrowRight className="w-4 h-4" />
             </Link>
-            <Link
-              to="/academy/apply"
-              className="px-8 py-4 bg-nacos-gold text-white rounded-xl font-bold text-lg hover:bg-amber-700 transition-all shadow-lg shadow-gold/20"
-            >
-              Apply to Academy <ArrowRight className="w-5 h-5 ml-2 inline" />
+            <Link to="/academy/apply" className="inline-flex items-center gap-3 px-5 py-3 font-semibold text-dark-900 dark:text-white border border-dark-300 dark:border-dark-600 rounded-xl hover:border-nacos-emerald transition-colors duration-200">
+              Apply to the Academy <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-          <p className="mt-6 text-sm text-dark-500 dark:text-dark-400 text-center">
-            Already have an account?{' '}
-            <Link to="/login" className="text-nacos-emerald hover:underline font-medium">Sign in</Link>
+          <p className="mt-6 text-sm text-dark-600 dark:text-dark-300">
+            Already registered? <Link to="/login" className="text-nacos-emerald font-semibold underline underline-offset-4">Sign in</Link>
+          </p>
+        </div>
+        <div className="lg:mt-auto border-t-2 border-nacos-emerald pt-5 max-w-sm">
+          <p className="text-xs uppercase tracking-[0.16em] font-bold text-dark-500 dark:text-dark-400">For our community</p>
+          <p className="font-display text-2xl leading-snug mt-3 text-dark-900 dark:text-white">
+            Built for students of computing at UDUS.
+          </p>
+          <p className="mt-4 text-dark-600 dark:text-dark-300">
+            Computer Science, Software Engineering and Cybersecurity.
           </p>
         </div>
       </section>
 
-      <section className="px-4 py-12 bg-dark-50 dark:bg-dark-800">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              {
-                title: 'Student Portal',
-                desc: 'Verified UDUS student dashboard with timetable, CGPA calculator, class links, and complaints.',
-                icon: <Users className="w-6 h-6 text-nacos-emerald" />,
-              },
-              {
-                title: 'NACOS Academy',
-                desc: 'Hybrid self-paced courses with 70% mastery gate and verifiable certificates.',
-                icon: <GraduationCap className="w-6 h-6 text-nacos-gold" />,
-              },
-              {
-                title: 'CBT Practice',
-                desc: 'Timed departmental and GST practice exams with secure anti-cheating scoring.',
-                icon: <ShieldCheck className="w-6 h-6 text-dark-600 dark:text-dark-400" />,
-              },
-            ].map((item, idx) => (
-              <div key={idx} className="card">
-                <div className="w-12 h-12 bg-nacos-emerald/10 rounded-xl flex items-center justify-center mb-4">
-                  {item.icon}
-                </div>
-                <h3 className="text-xl font-semibold text-dark-900 dark:text-white mb-2">{item.title}</h3>
-                <p className="text-dark-600 dark:text-dark-300 text-sm">{item.desc}</p>
-              </div>
+      <section className="border-t border-dark-200 dark:border-dark-700 py-12 md:py-16">
+        <div className="grid md:grid-cols-[1fr_2fr] gap-8 md:gap-16">
+          <div>
+            <p className="text-xs uppercase tracking-[0.16em] font-bold text-nacos-emerald mb-3">What you can do</p>
+            <h2 className="font-display text-3xl md:text-4xl tracking-tight">Made for campus life.</h2>
+          </div>
+          <div>
+            {sections.map((item) => (
+              <Link key={item.number} to={item.to} className="group grid grid-cols-[2rem_1fr_auto] gap-4 py-6 border-b border-dark-200 dark:border-dark-700 hover:text-nacos-emerald transition-colors duration-200">
+                <span className="text-xs font-semibold text-dark-500 dark:text-dark-400 pt-1">{item.number}</span>
+                <span>
+                  <span className="block text-xl font-semibold">{item.title}</span>
+                  <span className="block text-dark-600 dark:text-dark-300 mt-1">{item.description}</span>
+                </span>
+                <ArrowRight className="w-5 h-5 mt-1" aria-hidden="true" />
+              </Link>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="px-4 py-12">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-2xl font-bold text-dark-900 dark:text-white mb-8">Recent Announcements</h2>
-          {announcements.length === 0 ? (
-            <p className="text-dark-500 dark:text-dark-400">No announcements yet.</p>
-          ) : (
-            <div className="grid md:grid-cols-3 gap-4">
-              {announcements.map((a) => (
-                <Link to="/announcements" key={a.id} className="card">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 shrink-0 rounded-full bg-nacos-gold/10 flex items-center justify-center text-nacos-gold">
-                      <span className="text-xs font-bold">A</span>
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-dark-900 dark:text-white">{a.title}</h4>
-                      <p className="text-xs text-dark-500 dark:text-dark-400 mt-1">
-                        {new Date(a.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
+      <section className="border-t border-dark-200 dark:border-dark-700 py-12 md:py-16">
+        <div className="flex items-end justify-between gap-4 mb-8">
+          <div>
+            <p className="text-xs uppercase tracking-[0.16em] font-bold text-nacos-emerald mb-3">From NACOS UDUS</p>
+            <h2 className="font-display text-3xl md:text-4xl tracking-tight">Latest announcements</h2>
+          </div>
+          <Link to="/announcements" className="text-sm font-semibold text-nacos-emerald underline underline-offset-4">View all</Link>
         </div>
+        {announcementError ? (
+          <p className="text-dark-600 dark:text-dark-300" role="status">Announcements could not be loaded. Please try again later.</p>
+        ) : !announcements ? (
+          <p className="text-dark-600 dark:text-dark-300" role="status">Loading announcements...</p>
+        ) : announcements.length === 0 ? (
+          <p className="text-dark-600 dark:text-dark-300">No announcements yet.</p>
+        ) : (
+          <div className="grid md:grid-cols-3 gap-x-8">
+            {announcements.map((announcement) => (
+              <Link to="/announcements" key={announcement.id} className="block py-5 border-t border-dark-200 dark:border-dark-700 hover:text-nacos-emerald transition-colors duration-200">
+                <p className="text-xs text-dark-500 dark:text-dark-400 mb-2">{new Date(announcement.created_at).toLocaleDateString()}</p>
+                <h3 className="font-semibold text-lg">{announcement.title}</h3>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

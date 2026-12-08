@@ -18,7 +18,7 @@ export default function Departments() {
           <Link
             key={dept.code}
             to="/class-links"
-            className="card flex items-center gap-4 p-6 hover:shadow-md transition-shadow"
+            className="card flex items-center gap-4 p-6 hover:border-nacos-emerald transition-colors duration-200"
           >
             <div className="w-14 h-14 bg-nacos-emerald/10 rounded-2xl flex items-center justify-center text-nacos-emerald">
               {dept.icon}

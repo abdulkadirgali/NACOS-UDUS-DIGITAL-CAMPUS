@@ -166,7 +166,7 @@ export default function CBT() {
                 key={exam.id}
                 type="button"
                 disabled={starting}
-                className="card p-6 text-left hover:shadow-md transition-shadow disabled:opacity-60"
+                className="card p-6 text-left hover:border-nacos-emerald transition-colors duration-200 disabled:opacity-60"
                 onClick={() => startExam(exam)}
               >
                 <div className="flex justify-between items-start mb-4">

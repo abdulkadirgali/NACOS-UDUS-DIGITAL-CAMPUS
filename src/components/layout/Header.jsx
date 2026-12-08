@@ -42,21 +42,21 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 dark:bg-dark-900/90 backdrop-blur border-b border-dark-100 dark:border-dark-700">
-      <div className="flex items-center justify-between px-4 h-16">
-        <Link to="/" className="flex items-center gap-2" onClick={closeMenu}>
+    <header className="sticky top-0 z-40 bg-dark-50 dark:bg-dark-900 border-b border-dark-200 dark:border-dark-700">
+      <div className="flex items-center justify-between px-4 lg:px-8 h-16">
+        <Link to="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap" onClick={closeMenu}>
           <LogoNacos />
-          <span className="font-display font-bold text-xl tracking-tight text-dark-900 dark:text-white">
+          <span className="font-sans font-bold text-xl tracking-tight text-dark-900 dark:text-white">
             NACOS UDUS
           </span>
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-6">
+        <nav className="hidden xl:flex items-center gap-5">
           {publicLinks.map((item) => (
             <Link
               key={item.path}
               to={item.path}
-              className={`text-sm font-medium transition-colors ${
+              className={`text-sm font-medium whitespace-nowrap transition-colors ${
                 isActive(item.path)
                   ? 'text-nacos-emerald'
                   : 'text-dark-600 dark:text-dark-300 hover:text-nacos-emerald'
@@ -69,7 +69,7 @@ export default function Header() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <div className="hidden lg:flex items-center gap-2">
+          <div className="hidden xl:flex items-center gap-2 whitespace-nowrap">
             {user ? (
               <>
                 <Link to={homePath} className="btn-primary !px-4 !py-2 text-sm">
@@ -94,7 +94,7 @@ export default function Header() {
             )}
           </div>
           <button
-            className="lg:hidden p-2 rounded-lg bg-dark-100 dark:bg-dark-700 text-dark-600 dark:text-white"
+            className="xl:hidden p-2 rounded-lg bg-dark-100 dark:bg-dark-700 text-dark-600 dark:text-white"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Toggle menu"
             aria-expanded={mobileMenuOpen}
@@ -105,7 +105,7 @@ export default function Header() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-white dark:bg-dark-900 border-b border-dark-100 dark:border-dark-700 max-h-[calc(100vh-4rem)] overflow-y-auto">
+        <div className="xl:hidden bg-white dark:bg-dark-900 border-b border-dark-100 dark:border-dark-700 max-h-[calc(100vh-4rem)] overflow-y-auto">
           <div className="p-4 space-y-2">
             {publicLinks.map((item) => (
               <Link
