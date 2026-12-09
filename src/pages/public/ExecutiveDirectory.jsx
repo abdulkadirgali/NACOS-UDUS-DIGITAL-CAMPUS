@@ -4,9 +4,11 @@ import { supabase } from '../../lib/supabase';
 export default function ExecutiveDirectory() {
   const [offices, setOffices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    supabase.rpc('get_executive_directory').then(({ data }) => {
+    supabase.rpc('get_executive_directory').then(({ data, error: fetchError }) => {
+      if (fetchError) setError(fetchError.message);
       setOffices(data || []);
       setLoading(false);
     });
@@ -22,6 +24,8 @@ export default function ExecutiveDirectory() {
           <div className="flex justify-center py-12">
             <div className="w-8 h-8 rounded-full bg-nacos-emerald animate-pulse" />
           </div>
+        ) : error ? (
+          <div className="card p-8 text-center" role="alert">The executive directory could not be loaded. Please try again later.</div>
         ) : offices.length === 0 ? (
           <div className="card p-8 text-center text-dark-500 dark:text-dark-400">
             The executive council has not been published yet.

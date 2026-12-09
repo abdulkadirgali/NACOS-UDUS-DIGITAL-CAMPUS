@@ -17,8 +17,8 @@ export const STATUS = {
 };
 
 export function useRBAC() {
-  const { user, profile, isSuperAdmin, officeTitles, moderatorCohort, delegateCohorts } = useAuth();
-  const perms = getPermissions({ profile, isSuperAdmin, officeTitles, moderatorCohort, delegateCohorts });
+  const { user, profile, isSuperAdmin, officeTitles, moderatorCohort, delegateCohorts, homepageEditor } = useAuth();
+  const perms = getPermissions({ profile, isSuperAdmin, officeTitles, moderatorCohort, delegateCohorts, homepageEditor });
 
   return {
     user,
@@ -32,7 +32,7 @@ export function useRBAC() {
     isModerator: profile?.role_type === ROLES.MODERATOR,
     isPending: profile?.status === STATUS.PENDING,
     ...perms,
-    homePath: getHomePath({ profile, isSuperAdmin, officeTitles, moderatorCohort }),
+    homePath: getHomePath({ profile, isSuperAdmin, officeTitles, moderatorCohort, homepageEditor }),
     role: profile?.role_type,
     status: profile?.status,
     department: profile?.department,

@@ -92,6 +92,9 @@ export function getNavSections(rbac) {
   if (rbac.canManageAnnouncements) {
     admin.push({ path: '/admin/announcements', label: 'Announcements & Events', icon: Megaphone });
   }
+  if (rbac.canEditHomepage) {
+    admin.push({ path: '/admin/homepage', label: 'Homepage Editor', icon: Home });
+  }
   if (rbac.canViewComplaints) {
     admin.push({ path: '/admin/complaints', label: 'Complaints Inbox', icon: Inbox });
   }

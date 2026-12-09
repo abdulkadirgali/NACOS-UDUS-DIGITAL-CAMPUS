@@ -555,3 +555,197 @@ test('academic staff manage CBT drafts with atomic question and answer validatio
     await db.close();
   }
 });
+
+test('profile audit entries identify the actor and affected person without exposing logs to students', async () => {
+  const db = await createDatabase('0007');
+  const student = '60000000-0000-0000-0000-000000000001';
+  const admin = '60000000-0000-0000-0000-000000000002';
+  try {
+    for (const file of ['0008_notifications_and_complaints.sql', '0009_academic_promotion.sql', '0010_cbt_management.sql', '0011_readable_audit_log.sql']) {
+      await db.exec(await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8'));
+    }
+    await db.exec('alter table auth.users disable trigger trigger_on_auth_user_created');
+    for (const [id, name] of [[student, 'Student Name'], [admin, 'Admin Name']]) {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@example.test`]);
+      await db.query(
+        "insert into public.profiles (id, email, full_name, status) values ($1, $2, $3, 'active')",
+        [id, `${id}@example.test`, name]
+      );
+    }
+    await db.exec('alter table auth.users enable trigger trigger_on_auth_user_created');
+    await db.query(
+      "insert into public.super_admins (user_id, full_name, email, builder_role) values ($1, 'Admin Name', $2, 'test')",
+      [admin, `${admin}@example.test`]
+    );
+    await db.exec('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [admin]);
+    await db.query("update public.profiles set full_name = 'Updated Name' where id = $1", [student]);
+    const event = (await db.query(
+      "select user_id, actor_id, actor_name, subject_name, details from public.security_events where event_type = 'profile_updated' and user_id = $1",
+      [student]
+    )).rows[0];
+    assert.equal(event.actor_id, admin);
+    assert.equal(event.actor_name, 'Admin Name');
+    assert.equal(event.subject_name, 'Student Name');
+    assert.equal(event.details.old_name, 'Student Name');
+    assert.equal(event.details.new_name, 'Updated Name');
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [student]);
+    assert.equal((await db.query('select * from public.security_events')).rows.length, 0);
+  } finally {
+    await db.close();
+  }
+});
+
+test('executives publish attributed announcements and assistants may act only for their principal', async () => {
+  const db = await createDatabase('0007');
+  const id = (n) => `70000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const asUser = (n) => db.query("select set_config('request.jwt.claim.sub', $1, false)", [id(n)]);
+  try {
+    for (const file of ['0008_notifications_and_complaints.sql', '0009_academic_promotion.sql', '0010_cbt_management.sql', '0011_readable_audit_log.sql', '0012_announcement_attribution.sql']) {
+      await db.exec(await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8'));
+    }
+    await db.exec('alter table auth.users disable trigger trigger_on_auth_user_created');
+    for (const [n, name] of [[1, 'Assistant'], [2, 'Principal'], [3, 'Other Executive'], [4, 'Student'], [5, 'Admin']]) {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id(n), `${n}@example.test`]);
+      await db.query(
+        "insert into public.profiles (id, email, full_name, status) values ($1, $2, $3, 'active')",
+        [id(n), `${n}@example.test`, name]
+      );
+    }
+    await db.exec('alter table auth.users enable trigger trigger_on_auth_user_created');
+    await db.query("insert into public.super_admins (user_id, full_name, email, builder_role) values ($1, 'Admin', '5@example.test', 'test')", [id(5)]);
+    await db.query(`
+      insert into public.executive_offices (id, office_rank, office_title, holder_user_id) values
+        ($1, 1, 'Assistant General Secretary', $2),
+        ($3, 2, 'General Secretary', $4),
+        ($5, 3, 'President', $6)
+    `, [id(11), id(1), id(12), id(2), id(13), id(3)]);
+    await db.exec('set role authenticated');
+    await asUser(1);
+    const principals = (await db.query('select * from public.announcement_principals()')).rows;
+    assert.deepEqual(principals.map((p) => p.office_id), [id(12)]);
+    const inserted = (await db.query(`
+      insert into public.announcements (title, content, created_by, posted_by_name, on_behalf_of_office_id)
+      values ('Notice', 'Content', $1, 'Forged', $2)
+      returning *
+    `, [id(3), id(12)])).rows[0];
+    assert.equal(inserted.created_by, id(1));
+    assert.equal(inserted.posted_by_name, 'Assistant');
+    assert.equal(inserted.posted_by_title, 'Assistant General Secretary');
+    assert.equal(inserted.on_behalf_of_name, 'Principal');
+    assert.equal(inserted.on_behalf_of_title, 'General Secretary');
+    const self = (await db.query(
+      "insert into public.announcements (title, content) values ('Personal notice', 'Content') returning *"
+    )).rows[0];
+    assert.equal(self.posted_by_name, 'Assistant');
+    assert.equal(self.on_behalf_of_name, null);
+    await assert.rejects(db.query(
+      "insert into public.announcements (title, content, on_behalf_of_office_id) values ('Bad', 'Content', $1)",
+      [id(13)]
+    ), /only post on behalf/);
+    await asUser(3);
+    const updated = (await db.query(
+      "update public.announcements set content = 'Edited', posted_by_name = 'Forged' where id = $1 returning *",
+      [inserted.id]
+    )).rows[0];
+    assert.equal(updated.posted_by_name, 'Assistant');
+    assert.equal(updated.on_behalf_of_name, 'Principal');
+    const retained = (await db.query(
+      'update public.announcements set created_by = null where id = $1 returning created_by, posted_by_name',
+      [inserted.id]
+    )).rows[0];
+    assert.deepEqual(retained, { created_by: id(1), posted_by_name: 'Assistant' });
+    await asUser(5);
+    const anonymized = (await db.query(
+      'update public.announcements set created_by = null where id = $1 returning created_by, posted_by_name',
+      [inserted.id]
+    )).rows[0];
+    assert.deepEqual(anonymized, { created_by: null, posted_by_name: null });
+    await asUser(4);
+    await assert.rejects(db.query("insert into public.announcements (title, content) values ('No', 'Access')"), /Not authorized|row-level security/);
+    await asUser(5);
+    await db.query('select public.delete_user_account($1)', [id(1)]);
+    const remaining = (await db.query('select created_by, posted_by_name from public.announcements where id = $1', [self.id])).rows[0];
+    assert.deepEqual(remaining, { created_by: null, posted_by_name: null });
+  } finally {
+    await db.close();
+  }
+});
+
+test('homepage editors can delegate and publish only validated blocks while inactive users cannot edit', async () => {
+  const db = await createDatabase('0007');
+  const id = (n) => `80000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const asUser = (n) => db.query("select set_config('request.jwt.claim.sub', $1, false)", [id(n)]);
+  try {
+    for (const file of ['0008_notifications_and_complaints.sql', '0009_academic_promotion.sql', '0010_cbt_management.sql', '0011_readable_audit_log.sql', '0012_announcement_attribution.sql', '0013_homepage_editor.sql']) {
+      await db.exec(await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8'));
+    }
+    await db.exec('alter table auth.users disable trigger trigger_on_auth_user_created');
+    for (const n of [1, 2, 3]) {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id(n), `${n}@example.test`]);
+      await db.query("insert into public.profiles (id, email, full_name, status) values ($1, $2, $3, 'active')", [id(n), `${n}@example.test`, `User ${n}`]);
+    }
+    await db.exec('alter table auth.users enable trigger trigger_on_auth_user_created');
+    await db.query("insert into public.super_admins (user_id, full_name, email, builder_role) values ($1, 'Admin', '1@example.test', 'test')", [id(1)]);
+    await db.exec('set role authenticated');
+    await asUser(3);
+    await assert.rejects(db.query("select public.assign_homepage_editor('2@example.test')"), /Not authorized/);
+    assert.equal((await db.query("update public.homepage_content set blocks = '[]'::jsonb returning id")).rows.length, 0);
+    await asUser(1);
+    await db.query("select public.assign_homepage_editor('2@example.test')");
+    await asUser(2);
+    await db.query("select public.assign_homepage_editor('3@example.test')");
+    const blocks = [
+      { id: 'welcome', type: 'text', visible: true, kicker: 'Hello', title: 'Welcome', text: 'Campus' },
+      { id: 'hero', type: 'hero', visible: true, kicker: '', title: '', text: '', primary_label: 'Join', primary_url: '/student/register', secondary_label: '', secondary_url: '/', signin_label: 'Sign in' },
+      { id: 'executives', type: 'executives', visible: true, kicker: '', title: 'Executives', text: '', link_label: 'View all' },
+      { id: 'announcements', type: 'announcements', visible: true, kicker: '', title: 'Notices', text: '', link_label: 'View all' },
+    ];
+    await db.query('update public.homepage_content set blocks = $1::jsonb where id = 1', [JSON.stringify(blocks)]);
+    await assert.rejects(db.query('update public.homepage_content set blocks = $1::jsonb where id = 1', [
+      JSON.stringify([{ ...blocks[0], type: 'link', url: 'javascript:alert(1)' }]),
+    ]), /check constraint/);
+    await asUser(3);
+    assert.equal((await db.query('select blocks from public.homepage_content')).rows[0].blocks[0].title, 'Welcome');
+    assert.equal((await db.query('select public.can_edit_homepage() as allowed')).rows[0].allowed, true);
+    await asUser(1);
+    await db.query("update public.profiles set status = 'suspended' where id = $1", [id(3)]);
+    await asUser(3);
+    assert.equal((await db.query('select public.can_edit_homepage() as allowed')).rows[0].allowed, false);
+    await assert.rejects(db.query("select public.remove_homepage_editor($1)", [id(2)]), /Not authorized/);
+  } finally {
+    await db.close();
+  }
+});
+
+test('only super admins can upload executive photos and replacing a holder clears the portrait', async () => {
+  const db = await createDatabase('0007');
+  const id = (n) => `90000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const asUser = (n) => db.query("select set_config('request.jwt.claim.sub', $1, false)", [id(n)]);
+  try {
+    for (const file of ['0008_notifications_and_complaints.sql', '0009_academic_promotion.sql', '0010_cbt_management.sql', '0011_readable_audit_log.sql', '0012_announcement_attribution.sql', '0013_homepage_editor.sql', '0014_executive_photos.sql']) {
+      await db.exec(await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8'));
+    }
+    await db.exec('alter table auth.users disable trigger trigger_on_auth_user_created');
+    for (const n of [1, 2, 3]) {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id(n), `${n}@example.test`]);
+      await db.query("insert into public.profiles (id, email, full_name, status) values ($1, $2, $3, 'active')", [id(n), `${n}@example.test`, `User ${n}`]);
+    }
+    await db.exec('alter table auth.users enable trigger trigger_on_auth_user_created');
+    await db.query("insert into public.super_admins (user_id, full_name, email, builder_role) values ($1, 'Admin', '1@example.test', 'test')", [id(1)]);
+    await db.query(
+      "insert into public.executive_offices (id, office_rank, office_title, holder_user_id, photo_url, photo_path) values ($1, 1, 'President', $2, 'https://example.test/old.jpg', $3)",
+      [id(10), id(2), `${id(10)}/${id(11)}.jpg`]
+    );
+    await db.exec('set role authenticated');
+    await asUser(2);
+    await assert.rejects(db.query("insert into storage.objects (bucket_id, name) values ('executive-photos', $1)", [`${id(10)}/${id(12)}.jpg`]), /row-level security/);
+    await asUser(1);
+    await db.query("insert into storage.objects (bucket_id, name) values ('executive-photos', $1)", [`${id(10)}/${id(12)}.jpg`]);
+    await db.query("select public.assign_executive_office($1, '3@example.test')", [id(10)]);
+    const office = (await db.query('select holder_user_id, photo_url, photo_path from public.executive_offices where id = $1', [id(10)])).rows[0];
+    assert.deepEqual(office, { holder_user_id: id(3), photo_url: null, photo_path: null });
+  } finally {
+    await db.close();
+  }
+});

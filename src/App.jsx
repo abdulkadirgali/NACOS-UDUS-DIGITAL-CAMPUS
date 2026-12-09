@@ -60,6 +60,7 @@ const AdminCBTManager = React.lazy(() => import('./pages/admin/CBTManager'));
 const AdminAcademyManager = React.lazy(() => import('./pages/admin/AcademyManager'));
 const AdminMaterials = React.lazy(() => import('./pages/admin/Materials'));
 const AdminCohortTeam = React.lazy(() => import('./pages/admin/CohortTeam'));
+const AdminHomepage = React.lazy(() => import('./pages/admin/HomepageEditor'));
 
 function App() {
   const { loading } = useAuth();
@@ -151,6 +152,9 @@ function App() {
 
           <Route element={<AdminOnly permission="announcements" />}>
             <Route path="/admin/announcements" element={<AdminContent />} />
+          </Route>
+          <Route element={<AdminOnly permission="homepage" />}>
+            <Route path="/admin/homepage" element={<AdminHomepage />} />
           </Route>
           <Route element={<AdminOnly permission="complaints" />}>
             <Route path="/admin/complaints" element={<AdminComplaints />} />

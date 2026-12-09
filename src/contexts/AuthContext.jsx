@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 const AuthContext = createContext(null);
 
 async function fetchAccount(uid) {
-  const [profileRes, adminRes, officeRes, modRes, delegateRes] = await Promise.all([
+  const [profileRes, adminRes, officeRes, modRes, delegateRes, homepageRes] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
     supabase.from('super_admins').select('user_id').eq('user_id', uid).maybeSingle(),
     supabase
@@ -14,14 +14,17 @@ async function fetchAccount(uid) {
       .eq('is_active', true),
     supabase.from('cohort_moderators').select('department, level').eq('user_id', uid).maybeSingle(),
     supabase.from('cohort_delegates').select('department, level').eq('user_id', uid),
+    supabase.rpc('can_edit_homepage'),
   ]);
   if (profileRes.error) console.error('Profile fetch error:', profileRes.error);
+  if (homepageRes.error) console.error('Homepage editor permission fetch error:', homepageRes.error);
   return {
     profile: profileRes.data || null,
     isSuperAdmin: !!adminRes.data,
     officeTitles: (officeRes.data || []).map((o) => o.office_title),
     moderatorCohort: modRes.data || null,
     delegateCohorts: delegateRes.data || [],
+    homepageEditor: homepageRes.data === true,
   };
 }
 
@@ -32,6 +35,7 @@ export function AuthProvider({ children }) {
   const [officeTitles, setOfficeTitles] = useState([]);
   const [moderatorCohort, setModeratorCohort] = useState(null);
   const [delegateCohorts, setDelegateCohorts] = useState([]);
+  const [homepageEditor, setHomepageEditor] = useState(false);
   const [loading, setLoading] = useState(true);
   const currentUid = useRef(null);
 
@@ -41,6 +45,7 @@ export function AuthProvider({ children }) {
     setOfficeTitles(account.officeTitles);
     setModeratorCohort(account.moderatorCohort);
     setDelegateCohorts(account.delegateCohorts);
+    setHomepageEditor(account.homepageEditor);
   }, []);
 
   const clearAccount = useCallback(() => {
@@ -51,6 +56,7 @@ export function AuthProvider({ children }) {
     setOfficeTitles([]);
     setModeratorCohort(null);
     setDelegateCohorts([]);
+    setHomepageEditor(false);
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -168,6 +174,7 @@ export function AuthProvider({ children }) {
     officeTitles,
     moderatorCohort,
     delegateCohorts,
+    homepageEditor,
     signUp,
     signIn,
     signOut,

@@ -70,6 +70,7 @@ const ADMIN_PERMISSIONS = {
   verification: 'canReviewStudentVerifications',
   superAdmin: 'canManageExecutives',
   announcements: 'canManageAnnouncements',
+  homepage: 'canEditHomepage',
   complaints: 'canViewComplaints',
   classLinks: 'canManageClassLinks',
   moderators: 'canManageModerators',

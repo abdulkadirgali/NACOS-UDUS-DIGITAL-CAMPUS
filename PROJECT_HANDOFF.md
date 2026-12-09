@@ -31,12 +31,12 @@
 - Stored in `super_admins` table, fixed to the 3 core app builders
 - PostgreSQL trigger prevents deletion, demotion, or suspension of these 3 builder accounts
 - Super Admins can update their own `full_name`, `avatar_url`, `phone`, `bio` but NOT `role_type` or `status`
-- Full access to global feature kill-switches (`feature_flags`), system settings, immutable audit logs (`security_events`)
+- Full access to global feature kill-switches (`feature_flags`), system settings and audit logs (`security_events`)
 
 ### Tier 2 — Annual Elected Executives (16 NACOS UDUS Offices)
 - Managed via `executive_offices` table (`office_rank` 1–16, `office_title`, `holder_user_id`, `photo_url`, `manifesto`)
 - **Software Director & Academic Director:** Manage Academy courses, CBT question banks, Resource Centre links, student admission verifications, outsider applications
-- **PRO:** Create/edit public announcements, events, homepage notices
+- **All active office holders:** Create and manage public announcements. The PRO can also manage events.
 - **Welfare Director:** View and respond to private student complaints/support tickets
 - **President & General Secretary:** Read-only oversight across verification queues and complaints
 - **All 16 Offices:** Displayed in Public Executive Directory with verified badges
@@ -97,7 +97,10 @@
 8. Test `supabase/migrations/0006_student_roster.sql` in a disposable Supabase project, then apply it after 0005. The roster starts empty: new student registrations will be rejected until their records are added in `/admin/student-roster`.
 9. Test `supabase/migrations/0007_student_verification.sql` in a disposable Supabase project, then apply it after 0006 and deploy the matching frontend. This changes signup, roster claims, review and pending-account access.
 10. Test and apply `supabase/migrations/0008_notifications_and_complaints.sql`, `0009_academic_promotion.sql`, and `0010_cbt_management.sql` in that order. Deploy the matching frontend only after testing the new policies and workflows.
-11. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
+11. Test and apply `supabase/migrations/0011_readable_audit_log.sql` after 0010. New profile audit entries record the actor and person affected; older entries cannot recover information that was not recorded.
+12. Test and apply `supabase/migrations/0012_announcement_attribution.sql` after 0011. This allows active executive office holders to manage announcements and records their names. Only the configured assistant offices can post on behalf of their active principal; events remain limited to the PRO and super admins.
+13. Test and apply `supabase/migrations/0013_homepage_editor.sql` and `0014_executive_photos.sql` in that order. The matching frontend requires these migrations; deploy only after they have been tested and applied.
+14. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
 
 Uploaded files use `{department}/{level}/{uuid}-{filename}` paths. Resource rows with
 no level can be shared across levels in the same department; department must be set.
@@ -119,7 +122,9 @@ engine and simulated Auth/Storage schemas. It does not test the hosted Supabase 
 | `/timetable` (edit slots; everyone else sees it read-only) | Super Admin, the cohort's class rep, and anyone the rep assigns via Cohort Team |
 | `/admin/materials` (Drive/web links or file uploads, per cohort) | Same editors as the timetable, plus Software/Academic Directors (any cohort) |
 | `/admin/cohort-team` (assign timetable/material editors) | Super Admin, Academic Director (any cohort), class rep (own cohort) |
-| `/admin/announcements` (announcements + events) | Super Admin, PRO |
+| `/admin/announcements` (announcements) | Super Admin and active executive office holders |
+| `/admin/announcements` (events) | Super Admin, PRO |
+| `/admin/homepage` (block editor, preview and editor assignments) | Super Admin and assigned active homepage editors |
 | `/admin/complaints` | Super Admin, Welfare Director, President, General Secretary |
 | `/admin/class-links` | Super Admin (any cohort), class representative (own cohort only) |
 | `/admin/moderators` (assign class reps) | Super Admin, Academic Director |
@@ -142,6 +147,12 @@ Password reset needs the Supabase **Site URL / Redirect URLs** (Authentication �
 - In-app notifications cover verification approval, new cohort materials, timetable changes and complaint messages. Students and authorized staff can exchange private complaint messages. Students cannot reply to resolved or closed complaints until staff reopen them.
 - Annual promotion is a manual, reviewed action for the current academic year, which this project calculates as beginning in September. Eligible active, pending and suspended student accounts advance one level; eligible 400L accounts become `graduated` while retaining their account status and portal access. Accounts for the new intake, accounts created during the current academic year, rejected accounts and accounts without an entry year are excluded. Review these exclusions before running promotion.
 - Promotion clears all class-rep and delegate assignments, so staff must appoint them again. Graduates remain associated with their last level for access purposes. A preview must be current, and the action can run only once per academic year. Test on a disposable project and back up data before running it in production.
+
+### Homepage and executive publishing
+- Super admins and assigned active homepage editors can change block text and order, show or hide blocks, preview the result, and publish. Editors can also assign and remove other editors. Publishing rejects stale changes from another editor. Links must be internal paths.
+- Super admins can upload JPEG, PNG or WebP executive photos up to 2 MB. Photos in the `executive-photos` bucket are **public**. Replacing an office holder clears the old portrait; failed storage cleanup is reported and may require manual cleanup.
+- Active executives and super admins can publish, edit or delete announcements. Assistant General Secretaries and Assistant Software Directors can post on behalf of their respective active principal. The public byline shows both names. Existing announcements may lack historical attribution; deleting an account removes its public bylines.
+- Audit entries for new profile, announcement, executive and homepage changes include an actor where available. Older entries cannot recover actors or names that were never recorded. The log does not capture every application action.
 
 ### Signup rate limits
 - Signup calls Supabase Auth directly, so a browser-only or Cloudflare-only rate limit can be bypassed. In Supabase, review **Authentication → Rate Limits** and configure and test the IP-based signup limit there. Supabase documents a default of 30 signup/recovery/resend requests per five minutes per IP, with bursts up to 30; the deployed project's actual configuration has not been verified.

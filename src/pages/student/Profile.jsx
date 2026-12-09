@@ -6,7 +6,7 @@ import Alert from '../../components/common/Alert';
 const DEPARTMENTS = { '12101': 'Computer Science', '12106': 'Software Engineering', '12107': 'Cybersecurity' };
 
 export default function Profile() {
-  const { user, profile, updateProfile } = useAuth();
+  const { user, profile, officeTitles, updateProfile } = useAuth();
   const [form, setForm] = useState({
     full_name: profile?.full_name || '',
     phone: profile?.phone || '',
@@ -62,6 +62,7 @@ export default function Profile() {
   const info = [
     ['Email', profile?.email || user?.email],
     ['Role', (profile?.role_type || '').replace('_', ' ')],
+    ...(officeTitles.length ? [['Executive position', officeTitles.join(', ')]] : []),
     ['Status', profile?.status],
     ...(profile?.academic_status ? [['Academic status', profile.academic_status]] : []),
     ...(profile?.admission_number

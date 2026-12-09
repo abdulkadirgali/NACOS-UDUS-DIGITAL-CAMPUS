@@ -65,7 +65,21 @@ test('inactive super-admin records do not grant portal or administrative access'
     profile: { status: 'suspended', role_type: 'super_admin' },
     isSuperAdmin: true,
   });
+
   assert.equal(permissions.canAccessStudentPortal, false);
   assert.equal(permissions.canManageExecutives, false);
   assert.equal(permissions.canManageMaterials, false);
+});
+
+test('active executives manage announcements and delegated editors access the homepage editor', () => {
+  const executive = getPermissions({
+    profile: { status: 'active', role_type: 'executive' },
+    officeTitles: [OFFICES.PRESIDENT],
+  });
+  assert.equal(executive.canManageAnnouncements, true);
+  assert.equal(executive.canManageEvents, false);
+  const editor = getPermissions({ profile: { status: 'active', role_type: 'student' }, homepageEditor: true });
+  assert.equal(editor.canEditHomepage, true);
+  assert.ok(getNavSections(editor).flatMap((section) => section.items.map((item) => item.path)).includes('/admin/homepage'));
+  assert.equal(getPermissions({ profile: { status: 'suspended', role_type: 'student' }, homepageEditor: true }).canEditHomepage, false);
 });

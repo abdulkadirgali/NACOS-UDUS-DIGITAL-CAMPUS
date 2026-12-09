@@ -16,6 +16,7 @@ export function getPermissions({
   officeTitles = [],
   moderatorCohort = null,
   delegateCohorts = [],
+  homepageEditor = false,
 }) {
   const isActive = profile?.status === 'active';
   const activeSuperAdmin = isActive && isSuperAdmin;
@@ -26,7 +27,9 @@ export function getPermissions({
 
   const canManageAcademics =
     activeSuperAdmin || hasOffice(OFFICES.SOFTWARE_DIRECTOR) || hasOffice(OFFICES.ACADEMIC_DIRECTOR);
-  const canManageAnnouncements = activeSuperAdmin || hasOffice(OFFICES.PRO);
+  const canManageAnnouncements = activeSuperAdmin || (isActive && officeTitles.length > 0);
+  const canManageEvents = activeSuperAdmin || hasOffice(OFFICES.PRO);
+  const canEditHomepage = isActive && (activeSuperAdmin || homepageEditor);
   const canViewComplaints =
     activeSuperAdmin ||
     hasOffice(OFFICES.WELFARE_DIRECTOR) ||
@@ -63,6 +66,8 @@ export function getPermissions({
     canManageFeatureFlags: activeSuperAdmin,
     canViewAuditLogs: activeSuperAdmin,
     canManageAnnouncements,
+    canManageEvents,
+    canEditHomepage,
     canViewComplaints,
     canManageClassLinks,
     canManageModerators,
@@ -74,7 +79,7 @@ export function getPermissions({
     canManageCohortTeam: canManageModerators || !!activeModeratorCohort,
     canViewUsers: canManageAcademics,
     canAccessAdminSuite:
-      canManageAcademics || canManageAnnouncements || canViewComplaints || canManageClassLinks,
+      canManageAcademics || canManageAnnouncements || canViewComplaints || canManageClassLinks || canEditHomepage,
   };
 }
 
@@ -87,6 +92,7 @@ export function getHomePath(account) {
     if (isSuperAdmin) return '/admin/executives';
     if (perms.canVerifyStudents) return '/admin/verify-students';
     if (perms.canManageAnnouncements) return '/admin/announcements';
+    if (perms.canEditHomepage) return '/admin/homepage';
     if (perms.canViewComplaints) return '/admin/complaints';
     if (perms.canManageClassLinks) return '/admin/class-links';
   }

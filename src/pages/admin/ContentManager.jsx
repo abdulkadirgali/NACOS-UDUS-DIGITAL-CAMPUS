@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pin, Trash2, Pencil } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { useRBAC } from '../../hooks/useRBAC';
 import Alert from '../../components/common/Alert';
 
 // <input type="datetime-local"> works in local time without a zone.
@@ -13,7 +14,7 @@ const toLocalInput = (iso) => {
 };
 const toIso = (local) => (local ? new Date(local).toISOString() : null);
 
-const EMPTY_ANN = { title: '', content: '', is_pinned: false, expires_at: '' };
+const EMPTY_ANN = { title: '', content: '', is_pinned: false, expires_at: '', on_behalf_of_office_id: '' };
 const EMPTY_EVENT = { title: '', description: '', start_date: '', end_date: '', location: '' };
 
 function useCrud(table, orderBy, ascending) {
@@ -40,6 +41,9 @@ function useCrud(table, orderBy, ascending) {
 
 export default function ContentManager() {
   const { user } = useAuth();
+  const { canManageEvents } = useRBAC();
+  const [principals, setPrincipals] = useState([]);
+  const [principalError, setPrincipalError] = useState('');
   const [tab, setTab] = useState('announcements');
   const announcements = useCrud('announcements', 'created_at', false);
   const events = useCrud('events', 'start_date', true);
@@ -51,6 +55,16 @@ export default function ContentManager() {
   const [notice, setNotice] = useState('');
 
   const current = tab === 'announcements' ? announcements : events;
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase.rpc('announcement_principals').then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) setPrincipalError(error.message);
+      else setPrincipals(data || []);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const resetForms = () => {
     setEditingId(null);
@@ -92,7 +106,9 @@ export default function ContentManager() {
       () =>
         editingId
           ? supabase.from('announcements').update(payload).eq('id', editingId)
-          : supabase.from('announcements').insert({ ...payload, created_by: user.id }),
+          : supabase.from('announcements').insert({
+            ...payload, created_by: user.id, on_behalf_of_office_id: annForm.on_behalf_of_office_id || null,
+          }),
       editingId ? 'Announcement updated.' : 'Announcement published.'
     );
     if (ok) resetForms();
@@ -155,7 +171,7 @@ export default function ContentManager() {
       </h1>
 
       <div className="flex gap-2" role="tablist">
-        {[['announcements', 'Announcements'], ['events', 'Events']].map(([key, text]) => (
+        {[['announcements', 'Announcements'], ...(canManageEvents ? [['events', 'Events']] : [])].map(([key, text]) => (
           <button
             key={key}
             role="tab"
@@ -171,6 +187,7 @@ export default function ContentManager() {
       </div>
 
       <Alert type="error">{current.error}</Alert>
+      <Alert type="error">{principalError}</Alert>
       <Alert type="success">{notice}</Alert>
 
       {tab === 'announcements' ? (
@@ -178,12 +195,24 @@ export default function ContentManager() {
           <h2 className="font-bold text-dark-900 dark:text-white">{editingId ? 'Edit announcement' : 'New announcement'}</h2>
           <div className="space-y-2">
             <label htmlFor="an-title" className={label}>Title</label>
-            <input id="an-title" required className="input-field" value={annForm.title} onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })} />
+            <input id="an-title" required maxLength={200} className="input-field" value={annForm.title} onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })} />
           </div>
           <div className="space-y-2">
             <label htmlFor="an-content" className={label}>Content</label>
-            <textarea id="an-content" required className="input-field min-h-[120px]" value={annForm.content} onChange={(e) => setAnnForm({ ...annForm, content: e.target.value })} />
+            <textarea id="an-content" required maxLength={10000} className="input-field min-h-[120px]" value={annForm.content} onChange={(e) => setAnnForm({ ...annForm, content: e.target.value })} />
           </div>
+          {!editingId && principals.length > 0 && (
+            <label className={label}>Post as
+              <select className="input-field mt-1" value={annForm.on_behalf_of_office_id} onChange={(e) => setAnnForm({ ...annForm, on_behalf_of_office_id: e.target.value })}>
+                <option value="">Myself</option>
+                {principals.map((principal) => (
+                  <option key={principal.office_id} value={principal.office_id}>
+                    On behalf of {principal.holder_name}, {principal.office_title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label htmlFor="an-exp" className={label}>Expires (optional)</label>
@@ -245,6 +274,10 @@ export default function ContentManager() {
                   {a.title}
                 </h3>
                 <p className="text-sm text-dark-600 dark:text-dark-300 line-clamp-2 whitespace-pre-line">{a.content}</p>
+                {a.posted_by_name && <p className="text-xs text-dark-500 mt-1">
+                  Posted by {a.posted_by_name}{a.posted_by_title && `, ${a.posted_by_title}`}
+                  {a.on_behalf_of_name && ` on behalf of ${a.on_behalf_of_name}, ${a.on_behalf_of_title}`}
+                </p>}
                 <p className="text-xs text-dark-400 mt-1">
                   {new Date(a.created_at).toLocaleDateString()}
                   {a.expires_at && ` • expires ${new Date(a.expires_at).toLocaleDateString()}`}
