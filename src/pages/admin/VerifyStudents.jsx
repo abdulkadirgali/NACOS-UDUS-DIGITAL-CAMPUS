@@ -20,11 +20,7 @@ export default function VerifyStudents() {
 
   useEffect(() => {
     supabase
-      .from('profiles')
-      .select('*')
-      .eq('role_type', 'student')
-      .in('status', ['pending', 'rejected'])
-      .order('created_at', { ascending: true })
+      .rpc('list_student_verifications')
       .then(({ data, error: fetchError }) => {
         if (fetchError) setError(fetchError.message);
         setStudents(data || []);
@@ -36,7 +32,10 @@ export default function VerifyStudents() {
     setBusyId(id);
     setError('');
     const status = approve ? 'active' : 'rejected';
-    const { error: updateError } = await supabase.from('profiles').update({ status }).eq('id', id);
+    const { error: updateError } = await supabase.rpc('review_student_verification', {
+      p_user_id: id,
+      p_approve: approve,
+    });
     setBusyId(null);
     if (updateError) {
       setError(updateError.message);
@@ -59,7 +58,7 @@ export default function VerifyStudents() {
       (s) =>
         s.status === tab &&
         (!q ||
-          [s.full_name, s.email, s.admission_number].some((v) => (v || '').toLowerCase().includes(q)))
+          [s.submitted_name, s.roster_name, s.email, s.admission_number].some((v) => (v || '').toLowerCase().includes(q)))
     );
   }, [students, tab, query]);
 
@@ -80,7 +79,8 @@ export default function VerifyStudents() {
         Student Verification Queue
       </h1>
       <p className="text-dark-600 dark:text-dark-300">
-        Check each admission number against the university records before approving.
+        Check the submitted details against university records before approving. Class representatives
+        can review only their own cohort.
       </p>
       {!verificationOpen && <Alert type="info">Student verification is currently switched off.</Alert>}
       <Alert type="error">{error}</Alert>
@@ -131,10 +131,24 @@ export default function VerifyStudents() {
                     <User className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-dark-900 dark:text-white">{student.full_name}</h3>
+                    <h3 className="font-bold text-dark-900 dark:text-white">{student.submitted_name}</h3>
                     <span className="text-xs font-mono text-dark-600 dark:text-dark-300 block">{student.admission_number}</span>
                     <span className="text-xs font-mono text-dark-600 dark:text-dark-300 block">{student.email}</span>
                   </div>
+                  <dl className="grid gap-2 sm:grid-cols-2 text-sm mb-2">
+                    <div>
+                      <dt className="text-dark-500 dark:text-dark-400">Entered name</dt>
+                      <dd className="font-semibold">{student.submitted_name}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-dark-500 dark:text-dark-400">Roster name</dt>
+                      <dd className="font-semibold">
+                        {student.roster_name || (student.roster_name_at_signup
+                          ? `No current entry (previously: ${student.roster_name_at_signup})`
+                          : 'No roster entry')}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
                 <p className="text-dark-600 dark:text-dark-300 text-sm">
                   Dept: {student.department} • Level: {student.level} • Entry: 20{student.entry_year} • Registered{' '}

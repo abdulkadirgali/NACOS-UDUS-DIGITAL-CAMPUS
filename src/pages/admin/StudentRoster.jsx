@@ -79,7 +79,7 @@ export default function StudentRoster() {
       return;
     }
     setLines('');
-    setNotice(`${students.length} student${students.length === 1 ? '' : 's'} added. Matching pending accounts are approved automatically.`);
+    setNotice(`${students.length} student${students.length === 1 ? '' : 's'} added. A single matching pending account is approved automatically; competing applications remain in review.`);
     if (page === 0) load();
     else setPage(0);
   };
@@ -149,15 +149,17 @@ export default function StudentRoster() {
           <thead><tr className="border-b border-dark-200 dark:border-dark-700">
             <th className="px-4 py-3">Full name</th>
             <th className="px-4 py-3">Admission number</th>
+            <th className="px-4 py-3">Claim</th>
             <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
-            {loading ? <tr><td colSpan={3} className="p-6">Loading roster...</td></tr>
-              : rows.length === 0 ? <tr><td colSpan={3} className="p-6">No students found.</td></tr>
+            {loading ? <tr><td colSpan={4} className="p-6">Loading roster...</td></tr>
+              : rows.length === 0 ? <tr><td colSpan={4} className="p-6">No students found.</td></tr>
                 : rows.map((row) => (
                   <tr key={row.admission_number} className="border-b border-dark-100 dark:border-dark-700">
                     <td className="px-4 py-3">{row.full_name}</td>
                     <td className="px-4 py-3 font-mono">{row.admission_number}</td>
+                    <td className="px-4 py-3">{row.claimed_by ? 'Claimed' : 'Unclaimed'}</td>
                     <td className="px-4 py-3 text-right">
                       <button type="button" disabled={busy} onClick={() => removeStudent(row)}
                         aria-label={`Remove ${row.full_name} from roster`} className="p-2 text-dark-500 hover:text-red-600 disabled:opacity-50">

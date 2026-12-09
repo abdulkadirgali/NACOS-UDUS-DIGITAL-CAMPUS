@@ -12,11 +12,12 @@
 
 ### NACOS UDUS Students (Student Portal & Campus Tools)
 - **Departments:** Computer Science (`12101`), Software Engineering (`12106`), Cybersecurity (`12107`)
-- **Registration:** `/student/register` — collects Full Name, Email, Password, UDUS Admission Number; verifies the name and exact number against the administrator's roster
+- **Registration:** `/student/register` — collects Full Name, Email, Password, UDUS Admission Number; checks the exact number and name against the administrator's roster on the server
 - **Admission Number Regex:** `^\d{2}(12101|12106|12107)\d{3}$` (e.g., `2512106001`)
 - **Auto-extracted:** `entry_year` (first 2 digits), `department` (digits 3–5)
-- **New student status:** matching roster entries are activated automatically; non-matching registrations are rejected. Email confirmation still follows the Supabase Auth configuration.
-- **Existing pending accounts:** adding a matching roster entry activates them. Other pending accounts remain in the verification queue and cannot use private student tools.
+- **New student status:** one matching name token activates an unclaimed roster entry automatically. Missing, mismatched or already claimed entries create a pending account. Email confirmation still follows the Supabase Auth configuration.
+- **Pending accounts:** may use CBT, complaints and materials for the cohort derived from their submitted admission number; other student and Academy features remain unavailable. A representative may review their own cohort, while academic administrators may review all cohorts.
+- **Existing pending accounts:** adding a matching roster entry activates a single eligible match. If several applications match the same number, they remain pending for manual review.
 
 ### External Academy Learners ("Outsiders")
 - **Application:** `/academy/apply` — completely separate public form outside student login flow
@@ -42,7 +43,7 @@
 
 ### Tier 3 — Cohort Moderators (Class Representatives)
 - Scoped strictly to specific `department` + `level` (`100L`–`400L`)
-- Can update their official WhatsApp/Telegram class invite link
+- Can update their official WhatsApp/Telegram class invite link and approve or reject pending students in their own cohort
 
 ### Tier 4 — End Users
 - **Verified Students:** Full Portal + Academy access
@@ -94,7 +95,8 @@
 6. Run `supabase/migrations/0004_cohort_tools.sql` — shared cohort timetable, cohort delegates, uploaded materials (private `materials` storage bucket, 10 MB per file) and the admin user-editing rules
 7. After testing in a disposable Supabase project, run `supabase/migrations/0005_staff_and_material_access.sql` — require active staff profiles and restrict material access to the student's cohort (plus all-level materials). Authorized academic staff and cohort editors retain their assigned access.
 8. Test `supabase/migrations/0006_student_roster.sql` in a disposable Supabase project, then apply it after 0005. The roster starts empty: new student registrations will be rejected until their records are added in `/admin/student-roster`.
-9. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
+9. Test `supabase/migrations/0007_student_verification.sql` in a disposable Supabase project, then apply it after 0006 and deploy the matching frontend. This changes signup, roster claims, review and pending-account access.
+10. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
 
 Uploaded files use `{department}/{level}/{uuid}-{filename}` paths. Resource rows with
 no level can be shared across levels in the same department; department must be set.
@@ -109,7 +111,8 @@ engine and simulated Auth/Storage schemas. It does not test the hosted Supabase 
 |---|---|
 | `/admin/users` (list, search, filter, edit any user) | Super Admin, Software Director, Academic Director |
 | `/admin/student-roster` (add or remove admission numbers and full names) | Super Admin, Software Director, Academic Director |
-| `/admin/verify-students`, `/admin/review-outsiders` | Super Admin, Software Director, Academic Director |
+| `/admin/verify-students` | Super Admin, Software Director, Academic Director; class reps for their own cohort only |
+| `/admin/review-outsiders` | Super Admin, Software Director, Academic Director |
 | `/timetable` (edit slots; everyone else sees it read-only) | Super Admin, the cohort's class rep, and anyone the rep assigns via Cohort Team |
 | `/admin/materials` (Drive/web links or file uploads, per cohort) | Same editors as the timetable, plus Software/Academic Directors (any cohort) |
 | `/admin/cohort-team` (assign timetable/material editors) | Super Admin, Academic Director (any cohort), class rep (own cohort) |
@@ -122,11 +125,17 @@ engine and simulated Auth/Storage schemas. It does not test the hosted Supabase 
 Password reset needs the Supabase **Site URL / Redirect URLs** (Authentication → URL Configuration) to include `/reset-password` on your domain.
 
 ### Student roster and account removal
-- Paste one student per line as `admission_number, full name`, up to 500 per submission. Admission numbers must match exactly. Name matching ignores case and punctuation and permits one edit for names of 5–7 characters or two for longer names. The profile uses the roster name.
-- The roster match alone does **not** prove identity: someone who knows another student's name and admission number could claim that account. Email confirmation verifies access to the supplied email, not that it belongs to the student.
+- Paste one student per line as `admission_number, full name`, up to 500 per submission. Admission numbers must match exactly. Names are lowercased, punctuation is removed, and words shorter than three characters are ignored. One token pair with normalized Levenshtein similarity of at least 0.80 is enough; the profile then uses the exact roster name.
+- One matching token and an admission number do **not** prove identity: someone who knows a common name and another student's number could claim that account. Email confirmation verifies access to the supplied email, not that it belongs to the student. Pending students can also access materials based on a self-supplied admission number.
+- Pending applications do not reserve numbers. The review queue compares the submitted name and current roster name; if there is no roster entry, manual approval uses the submitted name and reserves the number. Adding a roster entry later assigns its official name to the active account. A claimed number remains reserved while its account is suspended.
+- The database keeps `profiles.status` as the authorization source; the generated `verification_status` exposes `verified` for `active` and `pending_verification` for `pending`.
 - Removing a roster entry suspends the associated active account. Adding it again does not restore a suspended account; an administrator must restore it deliberately. Existing signed file URLs may remain usable until they expire.
 - `/admin/users` supports suspension and restoration. Only a Super Admin can permanently delete a login and its private account records; shared content remains without attribution. The roster entry remains, allowing a new registration.
 - Deletion is blocked if the account owns Storage files. Transfer ownership or remove those files through the supported Storage API before retrying. Test deletion on a disposable Supabase project first: hosted Auth and Storage were not exercised by the local database tests.
+
+### Signup rate limits
+- Signup calls Supabase Auth directly, so a browser-only or Cloudflare-only rate limit can be bypassed. In Supabase, review **Authentication → Rate Limits** and configure and test the IP-based signup limit there. Supabase documents a default of 30 signup/recovery/resend requests per five minutes per IP, with bursts up to 30; the deployed project's actual configuration has not been verified.
+- Consider enabling Supabase Auth CAPTCHA for stronger bot protection; it requires provider setup and frontend CAPTCHA integration. Do not enable it until both are configured. See [Supabase Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits) and [CAPTCHA](https://supabase.com/docs/guides/auth/auth-captcha).
 
 ### Outsider (Academy) onboarding flow
 1. Learner submits `/academy/apply` (public form)

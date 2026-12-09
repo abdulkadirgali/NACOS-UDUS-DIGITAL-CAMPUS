@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Clock, ShieldAlert, XCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRBAC } from '../../hooks/useRBAC';
@@ -53,15 +53,14 @@ export default function PendingVerification() {
         <>
           <h2 className="text-xl font-bold text-dark-900 dark:text-white mb-2">Verification Pending</h2>
           <p className="text-dark-600 dark:text-dark-300 mb-6 max-w-md">
-            Your account ({profile.full_name}) was created with admission number{' '}
-            <span className="font-mono">{profile.admission_number}</span> and is awaiting admin
-            verification. This page updates automatically once you are approved.
+            Your account ({profile.full_name}) is awaiting verification by an administrator or your
+            class representative. This page updates automatically once you are approved.
           </p>
           <div className="card p-6 w-full max-w-md text-left">
             <h3 className="font-semibold text-dark-900 dark:text-white mb-4">What happens next?</h3>
             <ul className="space-y-2 text-sm text-dark-600 dark:text-dark-300">
               <li className="flex items-center gap-2">
-                <span className="text-nacos-emerald">✓</span> Admin reviews your admission number
+                <span className="text-nacos-emerald">✓</span> Your admission details are reviewed
               </li>
               <li className="flex items-center gap-2">
                 <span className="text-nacos-emerald">✓</span> Account status changes to active
@@ -71,6 +70,12 @@ export default function PendingVerification() {
               </li>
             </ul>
           </div>
+          <p className="mt-6 text-sm text-dark-600 dark:text-dark-300">
+            While you wait, you can use{' '}
+            <Link className="text-nacos-emerald underline" to="/resources">materials</Link>,{' '}
+            <Link className="text-nacos-emerald underline" to="/cbt">CBT practice</Link> and{' '}
+            <Link className="text-nacos-emerald underline" to="/complaints">complaints</Link>.
+          </p>
         </>
       )}
     </div>

@@ -87,6 +87,7 @@ export default function Profile() {
         </dl>
         <p className="text-xs text-dark-400 mt-4">
           Email, role, admission number and level are managed by the NACOS administrators.
+          Official roster names cannot be changed here.
         </p>
       </div>
 

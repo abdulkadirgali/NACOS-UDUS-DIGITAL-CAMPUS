@@ -7,6 +7,9 @@ import Alert from '../../components/common/Alert';
 const ADMISSION_REGEX = /^\d{2}(12101|12106|12107)\d{3}$/;
 
 export function friendlySignupError(message) {
+  if (/rate limit|too many requests|over_request_rate_limit|over_email_send_rate_limit/i.test(message)) {
+    return 'Too many registration attempts. Please wait before trying again.';
+  }
   if (/admission number is already registered/i.test(message)) {
     return 'This admission number is already registered.';
   }
@@ -102,7 +105,8 @@ export default function StudentRegister() {
             <h2 className="font-bold text-dark-900 dark:text-white text-xl">Student Registration</h2>
           </div>
           <p className="text-dark-600 dark:text-dark-300 mb-6 text-sm">
-            Enter your exact admission number and the name on the student roster.
+            Enter your admission number and full name. If your details need review, you can use
+            materials, CBT and complaints while you wait.
           </p>
           {message && <Alert type={message.type} className="mb-6">{message.text}</Alert>}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>

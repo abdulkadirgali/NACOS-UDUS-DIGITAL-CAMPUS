@@ -51,6 +51,18 @@ export function getNavSections(rbac) {
     });
   }
 
+  if (rbac.canUseStudentTools && !rbac.canAccessStudentPortal) {
+    sections.push({
+      title: 'While verification is pending',
+      items: [
+        { path: '/student/pending-verification', label: 'Verification status', icon: ShieldCheck },
+        { path: '/cbt', label: 'CBT Practice', icon: Laptop, mobile: true },
+        { path: '/complaints', label: 'Complaints', icon: MessageCircle },
+        { path: '/resources', label: 'Resource Centre', icon: BookOpen },
+      ],
+    });
+  }
+
   if (rbac.canAccessAcademy) {
     sections.push({
       title: 'NACOS Academy',
@@ -66,8 +78,10 @@ export function getNavSections(rbac) {
   if (rbac.canVerifyStudents) {
     admin.push({ path: '/admin/users', label: 'All Users', icon: UsersRound });
     admin.push({ path: '/admin/student-roster', label: 'Student Roster', icon: Users });
-    admin.push({ path: '/admin/verify-students', label: 'Verify Students', icon: ShieldCheck });
     admin.push({ path: '/admin/review-outsiders', label: 'Review Outsiders', icon: ShieldAlert });
+  }
+  if (rbac.canReviewStudentVerifications) {
+    admin.push({ path: '/admin/verify-students', label: 'Verify Students', icon: ShieldCheck });
   }
   if (rbac.canManageMaterials) {
     admin.push({ path: '/admin/materials', label: 'Manage Materials', icon: Upload });

@@ -34,6 +34,7 @@ export function getPermissions({
     hasOffice(OFFICES.GENERAL_SECRETARY);
   const canManageClassLinks = activeSuperAdmin || !!activeModeratorCohort;
   const canManageModerators = activeSuperAdmin || hasOffice(OFFICES.ACADEMIC_DIRECTOR);
+  const canReviewStudentVerifications = canManageAcademics || !!activeModeratorCohort;
 
   // Cohorts whose timetable/materials the user may edit: super admin → all;
   // otherwise their own class-rep cohort plus any cohort they were delegated.
@@ -52,8 +53,11 @@ export function getPermissions({
     // Students, executives, moderators and super admins use the student portal;
     // outsiders are Academy-only.
     canAccessStudentPortal: isActive && ((!!role && role !== 'outsider') || activeSuperAdmin),
+    canUseStudentTools: (isActive && ((!!role && role !== 'outsider') || activeSuperAdmin)) ||
+      (profile?.status === 'pending' && role === 'student'),
     canAccessAcademy: isActive && (!!role || activeSuperAdmin),
     canVerifyStudents: canManageAcademics,
+    canReviewStudentVerifications,
     canReviewOutsiders: canManageAcademics,
     canManageExecutives: activeSuperAdmin,
     canManageFeatureFlags: activeSuperAdmin,

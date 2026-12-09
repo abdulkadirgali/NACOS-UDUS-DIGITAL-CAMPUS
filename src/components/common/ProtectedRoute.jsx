@@ -40,6 +40,17 @@ export function StudentOnly({ children }) {
   return <Navigate to="/student/pending-verification" replace />;
 }
 
+export function StudentToolsAccess({ children }) {
+  const { user, loading } = useAuth();
+  const { canUseStudentTools, homePath } = useRBAC();
+  const location = useLocation();
+
+  if (loading) return <Spinner />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (!canUseStudentTools) return <Navigate to={homePath} replace />;
+  return render(children);
+}
+
 export function AcademyAccess({ children }) {
   const { user, loading } = useAuth();
   const { canAccessAcademy, profile } = useRBAC();
@@ -56,6 +67,7 @@ export function AcademyAccess({ children }) {
 
 const ADMIN_PERMISSIONS = {
   academics: 'canVerifyStudents',
+  verification: 'canReviewStudentVerifications',
   superAdmin: 'canManageExecutives',
   announcements: 'canManageAnnouncements',
   complaints: 'canViewComplaints',

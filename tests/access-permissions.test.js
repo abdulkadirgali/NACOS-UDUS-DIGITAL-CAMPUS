@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getPermissions, OFFICES } from '../src/lib/access.js';
+import { getNavSections } from '../src/components/layout/navConfig.js';
 
 const cohort = { department: '12101', level: '100L' };
 
@@ -26,6 +27,11 @@ test('active representatives and directors retain authorized permissions', () =>
   assert.deepEqual(rep.editableCohorts, [cohort]);
   assert.equal(rep.canManageCohortTeam, true);
   assert.equal(rep.canManageClassLinks, true);
+  assert.equal(rep.canReviewStudentVerifications, true);
+  assert.equal(rep.canViewUsers, false);
+  const repLinks = getNavSections(rep).flatMap((section) => section.items.map((item) => item.path));
+  assert.ok(repLinks.includes('/admin/verify-students'));
+  assert.ok(!repLinks.includes('/admin/users'));
 
   const director = getPermissions({
     profile: { status: 'active', role_type: 'executive' },
@@ -33,6 +39,25 @@ test('active representatives and directors retain authorized permissions', () =>
   });
   assert.equal(director.canVerifyStudents, true);
   assert.equal(director.canManageMaterials, true);
+});
+
+test('only pending students get limited student tools', () => {
+  const pending = getPermissions({ profile: { status: 'pending', role_type: 'student' } });
+  assert.equal(pending.canUseStudentTools, true);
+  assert.equal(pending.canAccessStudentPortal, false);
+  assert.equal(pending.canAccessAcademy, false);
+  const pendingLinks = getNavSections(pending).flatMap((section) => section.items.map((item) => item.path));
+  assert.ok(pendingLinks.includes('/resources'));
+  assert.ok(pendingLinks.includes('/cbt'));
+  assert.ok(pendingLinks.includes('/complaints'));
+  assert.ok(!pendingLinks.includes('/dashboard'));
+  for (const profile of [
+    { status: 'rejected', role_type: 'student' },
+    { status: 'suspended', role_type: 'student' },
+    { status: 'pending', role_type: 'outsider' },
+  ]) {
+    assert.equal(getPermissions({ profile }).canUseStudentTools, false);
+  }
 });
 
 test('inactive super-admin records do not grant portal or administrative access', () => {

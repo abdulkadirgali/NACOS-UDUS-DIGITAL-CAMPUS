@@ -5,6 +5,7 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import { PublicLayout, PortalLayout } from './components/layout/AppLayout';
 import ProtectedRoute, {
   StudentOnly,
+  StudentToolsAccess,
   AcademyAccess,
   AdminOnly,
   SuperAdminOnly,
@@ -103,6 +104,8 @@ function App() {
             <Route path="/timetable" element={<Timetable />} />
             <Route path="/cgpa" element={<CGPACalculator />} />
             <Route path="/class-links" element={<ClassLinks />} />
+          </Route>
+          <Route element={<StudentToolsAccess />}>
             <Route element={<FeatureGate flag="complaints_box" />}>
               <Route path="/complaints" element={<Complaints />} />
             </Route>
@@ -126,8 +129,10 @@ function App() {
           <Route element={<AdminOnly permission="academics" />}>
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/student-roster" element={<AdminStudentRoster />} />
-            <Route path="/admin/verify-students" element={<AdminVerifyStudents />} />
             <Route path="/admin/review-outsiders" element={<AdminReviewOutsiders />} />
+          </Route>
+          <Route element={<AdminOnly permission="verification" />}>
+            <Route path="/admin/verify-students" element={<AdminVerifyStudents />} />
           </Route>
           <Route element={<AdminOnly permission="materials" />}>
             <Route path="/admin/materials" element={<AdminMaterials />} />

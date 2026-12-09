@@ -38,6 +38,7 @@ function EditDialog({ user, isSuperAdmin, onClose, onSaved }) {
     ? ROLES.filter((r) => r !== 'super_admin' || user.role_type === 'super_admin')
     : ['student', 'outsider'];
   const isSuperAdminTarget = user.role_type === 'super_admin';
+  const awaitingReview = user.role_type === 'student' && ['pending', 'rejected'].includes(user.status);
 
   const save = async (e) => {
     e.preventDefault();
@@ -106,7 +107,7 @@ function EditDialog({ user, isSuperAdmin, onClose, onSaved }) {
           </div>
           <div className="space-y-2">
             <label htmlFor="eu-status" className={label}>Status</label>
-            <select id="eu-status" disabled={isSuperAdminTarget} className="input-field capitalize" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+            <select id="eu-status" disabled={isSuperAdminTarget || awaitingReview} className="input-field capitalize" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
@@ -132,7 +133,7 @@ function EditDialog({ user, isSuperAdmin, onClose, onSaved }) {
           </div>
           <div className="space-y-2">
             <label htmlFor="eu-adm" className={label}>Admission number</label>
-            <input id="eu-adm" inputMode="numeric" maxLength={10} className="input-field font-mono" value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value.replace(/\D/g, '') })} />
+            <input id="eu-adm" disabled={awaitingReview} inputMode="numeric" maxLength={10} className="input-field font-mono" value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value.replace(/\D/g, '') })} />
           </div>
           <div className="space-y-2">
             <label htmlFor="eu-year" className={label}>Entry year (YY)</label>
@@ -141,6 +142,7 @@ function EditDialog({ user, isSuperAdmin, onClose, onSaved }) {
         </div>
         <p className="text-xs text-dark-400">
           The email address can&apos;t be changed here — it is tied to the user&apos;s login. Changes to role and status are recorded in the audit log.
+          {awaitingReview && ' Use the verification queue to review this application.'}
         </p>
         <div className="flex gap-2">
           <button type="submit" disabled={saving || isSuperAdminTarget} className="btn-primary !px-5 !py-2 disabled:opacity-60">
