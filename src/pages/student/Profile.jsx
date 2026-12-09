@@ -63,6 +63,7 @@ export default function Profile() {
     ['Email', profile?.email || user?.email],
     ['Role', (profile?.role_type || '').replace('_', ' ')],
     ['Status', profile?.status],
+    ...(profile?.academic_status ? [['Academic status', profile.academic_status]] : []),
     ...(profile?.admission_number
       ? [
           ['Admission number', profile.admission_number],

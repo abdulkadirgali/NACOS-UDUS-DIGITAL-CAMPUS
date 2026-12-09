@@ -401,3 +401,157 @@ test('migration reconciles existing pending students against an existing roster'
     await db.close();
   }
 });
+
+test('complaint conversations and notifications remain private', async () => {
+  const db = await createDatabase('0007');
+  const id = (n) => `30000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const asUser = (uid) => db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid]);
+  const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
+  try {
+    await db.exec('alter table auth.users disable trigger trigger_on_auth_user_created');
+    for (const [n, status, department] of [[1, 'pending', '12101'], [2, 'active', '12101'], [3, 'active', '12106'], [4, 'active', '12101']]) {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id(n), `${n}@example.test`]);
+      await db.query(
+        'insert into public.profiles (id, email, full_name, role_type, status, department, level) values ($1, $2, $3, $4, $5, $6, $7)',
+        [id(n), `${n}@example.test`, `User ${n}`, 'student', status, department, '100L']
+      );
+    }
+    await db.exec('alter table auth.users enable trigger trigger_on_auth_user_created');
+    await db.query("insert into public.super_admins (user_id, full_name, email, builder_role) values ($1, 'Admin', '4@example.test', 'test')", [id(4)]);
+    await db.query("insert into public.complaints (id, user_id, subject, message, response, responded_by) values ($1, $2, 'Old', 'Initial', 'Previous response', $3)", [id(10), id(2), id(4)]);
+    const source = await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', '0008_notifications_and_complaints.sql'), 'utf8');
+    await db.exec(source);
+    assert.deepEqual((await rows('select message from public.complaint_messages where complaint_id = $1 order by created_at', [id(10)])).map((r) => r.message), ['Initial', 'Previous response']);
+
+    await db.exec('set role authenticated');
+    await asUser(id(1));
+    await db.query("insert into public.complaints (id, user_id, subject, message) values ($1, $2, 'Help', 'Original')", [id(11), id(1)]);
+    await db.query("insert into public.complaint_messages (complaint_id, author_id, message) values ($1, $2, 'Follow-up')", [id(11), id(1)]);
+    assert.deepEqual((await rows('select message from public.complaint_messages where complaint_id = $1 order by created_at', [id(11)])).map((r) => r.message), ['Original', 'Follow-up']);
+    await assert.rejects(db.query("insert into public.complaint_messages (complaint_id, author_id, message) values ($1, $2, 'Forged')", [id(11), id(4)]), /row-level security/);
+    await asUser(id(3));
+    assert.deepEqual(await rows('select message from public.complaint_messages where complaint_id = $1', [id(11)]), []);
+    await asUser(id(4));
+    assert.ok((await rows("select id from public.notifications where title = 'Complaint update'")).length >= 1);
+    await db.query("insert into public.complaint_messages (complaint_id, author_id, message) values ($1, $2, 'Staff reply')", [id(11), id(4)]);
+    await db.query("update public.complaints set status = 'closed' where id = $1", [id(11)]);
+    await db.query("insert into public.resources (title, course_code, department, level, url) values ('Notes', 'CSC', '12101', '100L', 'https://example.test')");
+    await db.query("insert into public.timetable_entries (department, level, day, time_slot, course_code) values ('12101', '100L', 'Monday', '8:00 AM', 'CSC')");
+    await asUser(id(1));
+    assert.ok((await rows("select id from public.notifications where title = 'Complaint reply'")).length === 1);
+    assert.ok((await rows("select id from public.notifications where title = 'New material'")).length === 1);
+    assert.deepEqual(await rows("select id from public.notifications where title = 'Timetable updated'"), []);
+    await assert.rejects(db.query("insert into public.complaint_messages (complaint_id, author_id, message) values ($1, $2, 'Closed reply')", [id(11), id(1)]), /row-level security/);
+    await assert.rejects(db.query("insert into public.notifications (user_id, title, body, path) values ($1, 'Forged', 'Fake', '/')", [id(1)]), /permission denied/);
+    await asUser(id(3));
+    assert.deepEqual(await rows("select id from public.notifications where title = 'New material'"), []);
+    await asUser(id(2));
+    assert.equal((await rows("select id from public.notifications where title = 'Timetable updated'")).length, 1);
+  } finally {
+    await db.close();
+  }
+});
+
+test('annual promotion is reviewed, scoped, one-time and clears cohort permissions', async () => {
+  const db = await createDatabase('0007');
+  const id = (n) => `40000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const asUser = (uid) => db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid]);
+  const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
+  try {
+    for (const file of ['0008_notifications_and_complaints.sql', '0009_academic_promotion.sql']) {
+      await db.exec(await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8'));
+    }
+    const year = (await rows('select public.current_academic_year() as year'))[0].year;
+    await db.exec('alter table auth.users disable trigger trigger_on_auth_user_created');
+    const fixtures = [
+      [1, 'active', '100L', 'moderator', year - 2001, `${year - 1}-08-01`],
+      [2, 'pending', '200L', 'student', year - 2002, `${year - 1}-08-01`],
+      [3, 'suspended', '300L', 'student', year - 2003, `${year - 1}-08-01`],
+      [4, 'active', '400L', 'student', year - 2004, `${year - 1}-08-01`],
+      [5, 'active', '100L', 'student', year - 2000, `${year - 1}-08-01`],
+      [6, 'rejected', '200L', 'student', year - 2002, `${year - 1}-08-01`],
+      [7, 'active', '200L', 'student', year - 2002, `${year}-10-01`],
+      [8, 'active', '100L', 'student', null, `${year - 1}-08-01`],
+      [9, 'active', '100L', 'executive', null, `${year - 1}-08-01`],
+    ];
+    for (const [n, status, level, role, entryYear, created] of fixtures) {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id(n), `${n}@example.test`]);
+      await db.query(
+        'insert into public.profiles (id, email, full_name, role_type, status, department, level, entry_year, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        [id(n), `${n}@example.test`, `User ${n}`, role, status, '12101', level, entryYear, created]
+      );
+    }
+    await db.exec('alter table auth.users enable trigger trigger_on_auth_user_created');
+    await db.query("insert into public.super_admins (user_id, full_name, email, builder_role) values ($1, 'Admin', '8@example.test', 'test')", [id(8)]);
+    await db.query("insert into public.executive_offices (office_rank, office_title, holder_user_id) values (1, 'Academic Director', $1)", [id(9)]);
+    await db.query("insert into public.cohort_moderators (user_id, department, level) values ($1, '12101', '100L')", [id(1)]);
+    await db.query("insert into public.cohort_delegates (user_id, department, level) values ($1, '12101', '100L')", [id(4)]);
+    await db.exec('set role authenticated');
+    await asUser(id(1));
+    await assert.rejects(db.query('select public.preview_academic_promotion(0)'), /Not authorized/);
+    await assert.rejects(db.query("update public.profiles set academic_status = 'graduated' where id = $1", [id(1)]), /only be changed/);
+    await asUser(id(9));
+    let preview = (await rows('select public.preview_academic_promotion(0) as value'))[0].value;
+    assert.deepEqual([preview.to_200, preview.to_300, preview.to_400, preview.graduating], [1, 1, 1, 1]);
+    assert.equal(preview.candidates.length, 4);
+    await db.query("update public.profiles set full_name = 'Changed' where id = $1", [id(1)]);
+    await assert.rejects(db.query('select public.run_academic_promotion($1, $2)', [year, preview.revision]), /preview has changed/);
+    preview = (await rows('select public.preview_academic_promotion(0) as value'))[0].value;
+    assert.deepEqual((await rows('select public.run_academic_promotion($1, $2) as value', [year, preview.revision]))[0].value, { promoted: 3, graduated: 1 });
+    const after = await rows('select id, level, status, role_type, academic_status from public.profiles where id not in ($1, $2) order by id', [id(8), id(9)]);
+    assert.deepEqual(after.slice(0, 4).map((p) => [p.level, p.status, p.academic_status]), [
+      ['200L', 'active', 'enrolled'], ['300L', 'pending', 'enrolled'],
+      ['400L', 'suspended', 'enrolled'], ['400L', 'active', 'graduated'],
+    ]);
+    assert.equal(after[0].role_type, 'student');
+    assert.deepEqual(after.slice(4).map((p) => p.level), ['100L', '200L', '200L']);
+    await asUser(id(8));
+    assert.equal((await rows('select count(*)::int as count from public.cohort_moderators'))[0].count, 0);
+    assert.equal((await rows('select count(*)::int as count from public.cohort_delegates'))[0].count, 0);
+    await assert.rejects(db.query('select public.run_academic_promotion($1, $2)', [year, preview.revision]), /already been promoted/);
+  } finally {
+    await db.close();
+  }
+});
+
+test('academic staff manage CBT drafts with atomic question and answer validation', async () => {
+  const db = await createDatabase('0007');
+  const id = (n) => `50000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const asUser = (uid) => db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid]);
+  const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
+  try {
+    for (const file of ['0008_notifications_and_complaints.sql', '0009_academic_promotion.sql', '0010_cbt_management.sql']) {
+      await db.exec(await fs.readFile(path.join(__dirname, '..', 'supabase', 'migrations', file), 'utf8'));
+    }
+    await db.exec('alter table auth.users disable trigger trigger_on_auth_user_created');
+    for (const n of [1, 2]) {
+      await db.query('insert into auth.users (id, email) values ($1, $2)', [id(n), `${n}@example.test`]);
+      await db.query("insert into public.profiles (id, email, full_name, role_type, status) values ($1, $2, 'User', 'student', 'active')", [id(n), `${n}@example.test`]);
+    }
+    await db.exec('alter table auth.users enable trigger trigger_on_auth_user_created');
+    await db.query("insert into public.super_admins (user_id, full_name, email, builder_role) values ($1, 'Admin', '2@example.test', 'test')", [id(2)]);
+    await db.exec('set role authenticated');
+    await asUser(id(2));
+    await db.query("insert into public.cbt_exams (id, title, duration_minutes, is_active) values ($1, 'Draft', 30, false)", [id(10)]);
+    await assert.rejects(db.query('update public.cbt_exams set is_active = true where id = $1', [id(10)]), /Add questions/);
+    const args = [id(10), null, 'Question?', 'One', 'Two', 'Three', 'Four', 1, 1, 'B'];
+    const statement = 'select public.save_cbt_question($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as id';
+    await assert.rejects(db.query(statement, [...args.slice(0, 9), 'Z']), /correct answer/);
+    assert.equal((await rows('select id from public.cbt_questions where exam_id = $1', [id(10)])).length, 0);
+    const questionId = (await rows(statement, args))[0].id;
+    await asUser(id(1));
+    assert.deepEqual(await rows('select id from public.cbt_questions where exam_id = $1', [id(10)]), []);
+    await assert.rejects(db.query(statement, args), /Not authorized/);
+    await asUser(id(2));
+    await db.query('update public.cbt_exams set is_active = true where id = $1', [id(10)]);
+    await asUser(id(1));
+    assert.deepEqual((await rows('select id from public.cbt_questions where exam_id = $1', [id(10)])).map((q) => q.id), [questionId]);
+    assert.deepEqual(await rows('select correct_option from public.cbt_answers where question_id = $1', [questionId]), []);
+    const result = (await rows('select public.submit_cbt_attempt($1, $2::jsonb) as value', [id(10), JSON.stringify({ [questionId]: 'B' })]))[0].value;
+    assert.equal(result.percentage, 100);
+    await asUser(id(2));
+    await assert.rejects(db.query("insert into public.courses (title, track, duration_weeks) values ('Course', 'web', 0)"), /course_input_limits/);
+  } finally {
+    await db.close();
+  }
+});

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, LogOut } from 'lucide-react';
+import { Menu, X, LogOut, Bell } from 'lucide-react';
 import ThemeToggle from '../common/ThemeToggle';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRBAC } from '../../hooks/useRBAC';
@@ -30,7 +30,7 @@ export default function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { homePath } = useRBAC();
+  const { homePath, canUseStudentTools } = useRBAC();
 
   const isActive = (path) => location.pathname === path;
   const closeMenu = () => setMobileMenuOpen(false);
@@ -68,6 +68,11 @@ export default function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
+          {user && canUseStudentTools && (
+            <Link to="/notifications" aria-label="Notifications" className="p-2 text-dark-600 dark:text-dark-300 hover:text-nacos-emerald">
+              <Bell className="w-5 h-5" />
+            </Link>
+          )}
           <ThemeToggle />
           <div className="hidden xl:flex items-center gap-2 whitespace-nowrap">
             {user ? (

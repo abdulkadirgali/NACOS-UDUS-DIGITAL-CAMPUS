@@ -35,6 +35,7 @@ const ClassLinks = React.lazy(() => import('./pages/student/ClassLinks'));
 const Complaints = React.lazy(() => import('./pages/student/Complaints'));
 const CBT = React.lazy(() => import('./pages/student/CBT'));
 const Resources = React.lazy(() => import('./pages/student/Resources'));
+const Notifications = React.lazy(() => import('./pages/student/Notifications'));
 
 const AcademyApply = React.lazy(() => import('./pages/academy/Apply'));
 const AcademySignup = React.lazy(() => import('./pages/academy/Signup'));
@@ -54,6 +55,9 @@ const AdminClassLinks = React.lazy(() => import('./pages/admin/ClassLinksManager
 const AdminModerators = React.lazy(() => import('./pages/admin/Moderators'));
 const AdminUsers = React.lazy(() => import('./pages/admin/Users'));
 const AdminStudentRoster = React.lazy(() => import('./pages/admin/StudentRoster'));
+const AdminAcademicPromotion = React.lazy(() => import('./pages/admin/AcademicPromotion'));
+const AdminCBTManager = React.lazy(() => import('./pages/admin/CBTManager'));
+const AdminAcademyManager = React.lazy(() => import('./pages/admin/AcademyManager'));
 const AdminMaterials = React.lazy(() => import('./pages/admin/Materials'));
 const AdminCohortTeam = React.lazy(() => import('./pages/admin/CohortTeam'));
 
@@ -106,6 +110,7 @@ function App() {
             <Route path="/class-links" element={<ClassLinks />} />
           </Route>
           <Route element={<StudentToolsAccess />}>
+            <Route path="/notifications" element={<Notifications />} />
             <Route element={<FeatureGate flag="complaints_box" />}>
               <Route path="/complaints" element={<Complaints />} />
             </Route>
@@ -129,6 +134,9 @@ function App() {
           <Route element={<AdminOnly permission="academics" />}>
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/student-roster" element={<AdminStudentRoster />} />
+            <Route path="/admin/academic-promotion" element={<AdminAcademicPromotion />} />
+            <Route path="/admin/cbt" element={<AdminCBTManager />} />
+            <Route path="/admin/academy" element={<AdminAcademyManager />} />
             <Route path="/admin/review-outsiders" element={<AdminReviewOutsiders />} />
           </Route>
           <Route element={<AdminOnly permission="verification" />}>

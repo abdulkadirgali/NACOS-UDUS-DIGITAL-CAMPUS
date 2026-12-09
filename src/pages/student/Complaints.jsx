@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import Alert from '../../components/common/Alert';
+import ComplaintThread from '../../components/common/ComplaintThread';
 
 export default function Complaints() {
   const { user } = useAuth();
@@ -72,6 +73,7 @@ export default function Complaints() {
               placeholder="Describe your issue..."
               aria-label="Message"
               required
+              maxLength={4000}
               value={newTicket.message}
               onChange={(e) => setNewTicket({ ...newTicket, message: e.target.value })}
             />
@@ -110,15 +112,7 @@ export default function Complaints() {
                       {t.status}
                     </span>
                   </div>
-                  <p className="text-sm text-dark-600 dark:text-dark-300 mb-2">{t.message}</p>
-                  {t.response && (
-                    <div className="pt-2 border-t border-dark-100 dark:border-dark-700">
-                      <p className="text-sm text-dark-600 dark:text-dark-300">
-                        <span className="font-semibold text-dark-900 dark:text-white">Response:</span>{' '}
-                        {t.response}
-                      </p>
-                    </div>
-                  )}
+                  <ComplaintThread complaintId={t.id} status={t.status} />
                 </div>
               ))}
             </div>

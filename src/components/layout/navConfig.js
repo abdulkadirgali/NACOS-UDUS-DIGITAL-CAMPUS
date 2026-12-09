@@ -78,6 +78,9 @@ export function getNavSections(rbac) {
   if (rbac.canVerifyStudents) {
     admin.push({ path: '/admin/users', label: 'All Users', icon: UsersRound });
     admin.push({ path: '/admin/student-roster', label: 'Student Roster', icon: Users });
+    admin.push({ path: '/admin/academic-promotion', label: 'Academic Promotion', icon: GraduationCap });
+    admin.push({ path: '/admin/cbt', label: 'Manage CBT', icon: Laptop });
+    admin.push({ path: '/admin/academy', label: 'Manage Academy', icon: GraduationCap });
     admin.push({ path: '/admin/review-outsiders', label: 'Review Outsiders', icon: ShieldAlert });
   }
   if (rbac.canReviewStudentVerifications) {

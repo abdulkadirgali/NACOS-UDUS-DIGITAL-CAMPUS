@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { useAuth } from '../../contexts/AuthContext';
 import Alert from '../../components/common/Alert';
+import ComplaintThread from '../../components/common/ComplaintThread';
 
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const BADGE = {
@@ -12,20 +12,15 @@ const BADGE = {
 };
 const pretty = (s) => s.replace('_', ' ');
 
-function Ticket({ ticket, onSaved, onError, userId }) {
-  const [response, setResponse] = useState(ticket.response || '');
+function Ticket({ ticket, onSaved, onError }) {
   const [status, setStatus] = useState(ticket.status);
   const [saving, setSaving] = useState(false);
-  const dirty = response !== (ticket.response || '') || status !== ticket.status;
+  const dirty = status !== ticket.status;
 
   const save = async () => {
     setSaving(true);
     onError('');
-    const patch = {
-      status,
-      response: response.trim() || null,
-      ...(response.trim() ? { responded_by: userId, responded_at: new Date().toISOString() } : {}),
-    };
+    const patch = { status };
     const { error } = await supabase.from('complaints').update(patch).eq('id', ticket.id);
     setSaving(false);
     if (error) {
@@ -50,14 +45,7 @@ function Ticket({ ticket, onSaved, onError, userId }) {
           {pretty(ticket.status)}
         </span>
       </div>
-      <p className="text-sm text-dark-700 dark:text-dark-300 whitespace-pre-line">{ticket.message}</p>
-      <textarea
-        className="input-field min-h-[80px] text-sm"
-        placeholder="Write a response to the student..."
-        aria-label="Response"
-        value={response}
-        onChange={(e) => setResponse(e.target.value)}
-      />
+      <ComplaintThread complaintId={ticket.id} status={ticket.status} staff />
       <div className="flex flex-wrap items-center gap-3">
         <select className="input-field !w-auto !py-2 text-sm" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           {STATUSES.map((s) => (
@@ -73,7 +61,6 @@ function Ticket({ ticket, onSaved, onError, userId }) {
 }
 
 export default function ComplaintsInbox() {
-  const { user } = useAuth();
   const [tickets, setTickets] = useState([]);
   const [filter, setFilter] = useState('open');
   const [loading, setLoading] = useState(true);
@@ -127,7 +114,7 @@ export default function ComplaintsInbox() {
       ) : (
         <div className="space-y-3">
           {visible.map((t) => (
-            <Ticket key={`${t.id}-${t.status}-${t.response}`} ticket={t} userId={user.id} onSaved={load} onError={setError} />
+            <Ticket key={`${t.id}-${t.status}`} ticket={t} onSaved={load} onError={setError} />
           ))}
         </div>
       )}

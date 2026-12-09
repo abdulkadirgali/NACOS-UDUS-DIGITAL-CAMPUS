@@ -96,7 +96,8 @@
 7. After testing in a disposable Supabase project, run `supabase/migrations/0005_staff_and_material_access.sql` — require active staff profiles and restrict material access to the student's cohort (plus all-level materials). Authorized academic staff and cohort editors retain their assigned access.
 8. Test `supabase/migrations/0006_student_roster.sql` in a disposable Supabase project, then apply it after 0005. The roster starts empty: new student registrations will be rejected until their records are added in `/admin/student-roster`.
 9. Test `supabase/migrations/0007_student_verification.sql` in a disposable Supabase project, then apply it after 0006 and deploy the matching frontend. This changes signup, roster claims, review and pending-account access.
-10. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
+10. Test and apply `supabase/migrations/0008_notifications_and_complaints.sql`, `0009_academic_promotion.sql`, and `0010_cbt_management.sql` in that order. Deploy the matching frontend only after testing the new policies and workflows.
+11. Verify all tables, RLS policies, triggers, and functions were created successfully. Check existing resources and storage paths before deploying the new restrictions.
 
 Uploaded files use `{department}/{level}/{uuid}-{filename}` paths. Resource rows with
 no level can be shared across levels in the same department; department must be set.
@@ -111,6 +112,8 @@ engine and simulated Auth/Storage schemas. It does not test the hosted Supabase 
 |---|---|
 | `/admin/users` (list, search, filter, edit any user) | Super Admin, Software Director, Academic Director |
 | `/admin/student-roster` (add or remove admission numbers and full names) | Super Admin, Software Director, Academic Director |
+| `/admin/cbt`, `/admin/academy` (manage exams, questions, courses and modules) | Super Admin, Software Director, Academic Director |
+| `/admin/academic-promotion` (review and run annual promotion) | Super Admin, Software Director, Academic Director |
 | `/admin/verify-students` | Super Admin, Software Director, Academic Director; class reps for their own cohort only |
 | `/admin/review-outsiders` | Super Admin, Software Director, Academic Director |
 | `/timetable` (edit slots; everyone else sees it read-only) | Super Admin, the cohort's class rep, and anyone the rep assigns via Cohort Team |
@@ -126,12 +129,19 @@ Password reset needs the Supabase **Site URL / Redirect URLs** (Authentication �
 
 ### Student roster and account removal
 - Paste one student per line as `admission_number, full name`, up to 500 per submission. Admission numbers must match exactly. Names are lowercased, punctuation is removed, and words shorter than three characters are ignored. One token pair with normalized Levenshtein similarity of at least 0.80 is enough; the profile then uses the exact roster name.
+- The roster also accepts a CSV file with `admission_number,full_name` headers. The list is ordered by admission number and can be filtered by department and admission year.
 - One matching token and an admission number do **not** prove identity: someone who knows a common name and another student's number could claim that account. Email confirmation verifies access to the supplied email, not that it belongs to the student. Pending students can also access materials based on a self-supplied admission number.
 - Pending applications do not reserve numbers. The review queue compares the submitted name and current roster name; if there is no roster entry, manual approval uses the submitted name and reserves the number. Adding a roster entry later assigns its official name to the active account. A claimed number remains reserved while its account is suspended.
 - The database keeps `profiles.status` as the authorization source; the generated `verification_status` exposes `verified` for `active` and `pending_verification` for `pending`.
 - Removing a roster entry suspends the associated active account. Adding it again does not restore a suspended account; an administrator must restore it deliberately. Existing signed file URLs may remain usable until they expire.
 - `/admin/users` supports suspension and restoration. Only a Super Admin can permanently delete a login and its private account records; shared content remains without attribution. The roster entry remains, allowing a new registration.
 - Deletion is blocked if the account owns Storage files. Transfer ownership or remove those files through the supported Storage API before retrying. Test deletion on a disposable Supabase project first: hosted Auth and Storage were not exercised by the local database tests.
+
+### Academic management and communication
+- Staff can create CBT exams as drafts, add or edit questions and correct answers, and publish exams after all questions have answers. Academy staff can manage courses and module content. Automated material-to-CBT generation is **not implemented**: it requires a suitable self-hosted Ollama/OCR server and Google OAuth configuration for private Drive files. No such host was available during development.
+- In-app notifications cover verification approval, new cohort materials, timetable changes and complaint messages. Students and authorized staff can exchange private complaint messages. Students cannot reply to resolved or closed complaints until staff reopen them.
+- Annual promotion is a manual, reviewed action for the current academic year, which this project calculates as beginning in September. Eligible active, pending and suspended student accounts advance one level; eligible 400L accounts become `graduated` while retaining their account status and portal access. Accounts for the new intake, accounts created during the current academic year, rejected accounts and accounts without an entry year are excluded. Review these exclusions before running promotion.
+- Promotion clears all class-rep and delegate assignments, so staff must appoint them again. Graduates remain associated with their last level for access purposes. A preview must be current, and the action can run only once per academic year. Test on a disposable project and back up data before running it in production.
 
 ### Signup rate limits
 - Signup calls Supabase Auth directly, so a browser-only or Cloudflare-only rate limit can be bypassed. In Supabase, review **Authentication → Rate Limits** and configure and test the IP-based signup limit there. Supabase documents a default of 30 signup/recovery/resend requests per five minutes per IP, with bursts up to 30; the deployed project's actual configuration has not been verified.
