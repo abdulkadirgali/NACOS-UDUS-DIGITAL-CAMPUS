@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FileUp, Sparkles } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { extractTextFromPdf } from '../../lib/pdfExtractor';
 import { DEPARTMENTS, LEVELS } from '../../lib/constants';
 import Alert from '../../components/common/Alert';
 
@@ -18,6 +20,11 @@ export default function CBTManager() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const [pdfFile, setPdfFile] = useState(null);
+  const [aiCount, setAiCount] = useState('10');
+  const [generating, setGenerating] = useState(false);
+
   const questionRequest = useRef(0);
 
   const loadExams = useCallback(async () => {
@@ -57,7 +64,6 @@ export default function CBTManager() {
     setError('');
     setNotice('');
   };
-
   const saveExam = async (event) => {
     event.preventDefault();
     setBusy(true); setError(''); setNotice('');
@@ -86,6 +92,60 @@ export default function CBTManager() {
     else { setNotice(selected.is_active ? 'Exam unpublished.' : 'Exam published.'); await loadExams(); }
   };
 
+  const generateFromPdf = async (event) => {
+    event.preventDefault();
+    if (!selectedId || !pdfFile) return;
+    setGenerating(true);
+    setError('');
+    setNotice('');
+
+    try {
+      const text = await extractTextFromPdf(pdfFile);
+      const { data, error: fnError } = await supabase.functions.invoke('generate-cbt', {
+        body: { text, title: selected?.title || pdfFile.name, count: Number(aiCount) || 10 },
+      });
+
+      if (fnError) {
+        let detail = fnError.message;
+        try {
+          const body = await fnError.context?.json?.();
+          if (body?.error) detail = body.error;
+        } catch {
+          // ignore parse error
+        }
+        throw new Error(detail);
+      }
+      if (data?.error) throw new Error(data.error);
+      if (!Array.isArray(data?.questions) || !data.questions.length) {
+        throw new Error('No questions returned from AI.');
+      }
+
+      let order = questions.length + 1;
+      for (const q of data.questions) {
+        const { error: rpcError } = await supabase.rpc('save_cbt_question', {
+          p_exam_id: selectedId,
+          p_question_id: null,
+          p_question: String(q.question_text || '').trim(),
+          p_a: String(q.option_a || '').trim(),
+          p_b: String(q.option_b || '').trim(),
+          p_c: String(q.option_c || '').trim(),
+          p_d: String(q.option_d || '').trim(),
+          p_points: 1,
+          p_order: order++,
+          p_answer: ['A', 'B', 'C', 'D'].includes(q.correct_option) ? q.correct_option : 'A',
+        });
+        if (rpcError) throw new Error(rpcError.message);
+      }
+
+      setPdfFile(null);
+      setNotice(`Generated and added ${data.questions.length} questions from PDF. Review them below before publishing.`);
+      await loadQuestions(selectedId);
+    } catch (err) {
+      setError(err.message || 'Failed to generate questions from PDF.');
+    } finally {
+      setGenerating(false);
+    }
+  };
   const saveQuestion = async (event) => {
     event.preventDefault();
     setBusy(true); setError(''); setNotice('');
@@ -112,16 +172,31 @@ export default function CBTManager() {
     else await loadQuestions(selectedId);
   };
 
+  const editQuestion = (item) => {
+    setQuestionId(item.id);
+    setQuestion({
+      question_text: item.question_text,
+      option_a: item.option_a,
+      option_b: item.option_b,
+      option_c: item.option_c,
+      option_d: item.option_d,
+      points: String(item.points),
+      order_index: String(item.order_index),
+      answer: item.answer || 'A',
+    });
+  };
+
   const input = (label, key, props = {}) => (
     <label className="block text-sm space-y-1">
       <span>{label}</span>
       <input className="input-field" value={question[key]} onChange={(event) => setQuestion({ ...question, [key]: event.target.value })} {...props} />
     </label>
   );
+
   return (
     <div className="space-y-5 max-w-4xl mx-auto">
       <h1 className="font-display text-3xl font-bold">Manage CBT</h1>
-      <p className="text-sm text-dark-600 dark:text-dark-300">Create an exam as a draft, add questions and answers, then publish it.</p>
+      <p className="text-sm text-dark-600 dark:text-dark-300">Create an exam as a draft, add or AI-generate questions from a PDF handout, then publish it.</p>
       <Alert type="error">{error}</Alert><Alert type="success">{notice}</Alert>
       <label className="block text-sm">Exam
         <select className="input-field mt-1" value={selectedId} onChange={(event) => selectExam(event.target.value)}>
@@ -142,28 +217,83 @@ export default function CBTManager() {
           {selected && <button type="button" className="btn-secondary" disabled={busy} onClick={setPublished}>{selected.is_active ? 'Unpublish' : 'Publish'}</button>}
         </div>
       </form>
+
       {selected && (
         <>
-          <div className="card space-y-3">
-            <h2 className="font-semibold">Questions ({questions.length})</h2>
-            {questions.map((item) => (
-              <div key={item.id} className="border-t border-dark-100 dark:border-dark-700 pt-3 flex justify-between gap-3">
-                <span>{item.order_index}. {item.question_text}</span>
-                <div className="flex gap-2 text-sm"><button type="button" className="underline" onClick={() => { setQuestionId(item.id); setQuestion(item); }}>Edit</button><button type="button" className="text-red-600 underline" onClick={() => removeQuestion(item)}>Delete</button></div>
-              </div>
-            ))}
-          </div>
-          <form className="card space-y-3" onSubmit={saveQuestion}>
-            <h2 className="font-semibold">{questionId ? 'Edit question' : 'Add question'}</h2>
-            {input('Question', 'question_text', { required: true, maxLength: 3000 })}
-            <div className="grid sm:grid-cols-2 gap-3">
-              {['a', 'b', 'c', 'd'].map((option) => <div key={option}>{input(`Option ${option.toUpperCase()}`, `option_${option}`, { required: true, maxLength: 1000 })}</div>)}
-              {input('Points', 'points', { type: 'number', required: true, min: 1, max: 100 })}
-              {input('Order', 'order_index', { type: 'number', required: true, min: 1, max: 10000 })}
+          <form onSubmit={generateFromPdf} className="card space-y-3 border-2 border-nacos-emerald/30">
+            <div className="flex items-center gap-2 text-nacos-emerald font-semibold text-sm">
+              <Sparkles className="w-4 h-4" /> AI Question Generator — Upload Lecture PDF
             </div>
-            <label className="block text-sm">Correct answer<select className="input-field mt-1" value={question.answer} required onChange={(e) => setQuestion({ ...question, answer: e.target.value })}>{['A', 'B', 'C', 'D'].map((option) => <option key={option}>{option}</option>)}</select></label>
-            <div className="flex gap-2"><button className="btn-primary" disabled={busy}>Save question</button>{questionId && <button type="button" className="btn-secondary" onClick={() => { setQuestionId(null); setQuestion(EMPTY_QUESTION); }}>Cancel</button>}</div>
+            <div className="grid sm:grid-cols-[1fr_auto_auto] gap-3 items-center">
+              <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-dark-300 dark:border-dark-600 cursor-pointer text-sm text-dark-700 dark:text-dark-300 hover:border-nacos-emerald truncate">
+                <FileUp className="w-4 h-4 text-nacos-emerald shrink-0" />
+                <span className="truncate">{pdfFile ? pdfFile.name : 'Choose lecture PDF...'}</span>
+                <input type="file" accept="application/pdf" className="hidden" onChange={(e) => setPdfFile(e.target.files?.[0] || null)} />
+              </label>
+              <select aria-label="Question count" className="input-field !w-auto !py-2 text-sm" value={aiCount} onChange={(e) => setAiCount(e.target.value)}>
+                <option value="5">5 Questions</option>
+                <option value="10">10 Questions</option>
+                <option value="15">15 Questions</option>
+                <option value="20">20 Questions</option>
+              </select>
+              <button type="submit" disabled={!pdfFile || generating} className="btn-primary !py-2 !px-4 text-sm disabled:opacity-60 whitespace-nowrap">
+                {generating ? 'Generating...' : 'Generate & Import'}
+              </button>
+            </div>
           </form>
+
+          <form className="card space-y-3" onSubmit={saveQuestion}>
+            <h2 className="font-bold text-lg">{questionId ? 'Edit question' : 'Add question manually'}</h2>
+            {input('Question text', 'question_text', { required: true })}
+            <div className="grid sm:grid-cols-2 gap-3">
+              {input('Option A', 'option_a', { required: true })}
+              {input('Option B', 'option_b', { required: true })}
+              {input('Option C', 'option_c', { required: true })}
+              {input('Option D', 'option_d', { required: true })}
+            </div>
+            <div className="grid sm:grid-cols-3 gap-3">
+              <label className="text-sm space-y-1"><span>Correct Answer</span>
+                <select className="input-field" value={question.answer} onChange={(e) => setQuestion({ ...question, answer: e.target.value })}>
+                  {['A', 'B', 'C', 'D'].map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                </select>
+              </label>
+              {input('Points', 'points', { type: 'number', min: '1', required: true })}
+              {input('Order', 'order_index', { type: 'number', min: '1', required: true })}
+            </div>
+            <div className="flex gap-2">
+              <button className="btn-primary" disabled={busy}>{questionId ? 'Update question' : 'Add question'}</button>
+              {questionId && <button type="button" className="btn-secondary" onClick={() => { setQuestionId(null); setQuestion(EMPTY_QUESTION); }}>Cancel</button>}
+            </div>
+          </form>
+
+          <div className="card space-y-3">
+            <h2 className="font-bold text-lg">Questions ({questions.length})</h2>
+            {questions.length === 0 ? (
+              <p className="text-sm text-dark-500">No questions added yet.</p>
+            ) : (
+              questions.map((item) => (
+                <div key={item.id} className="pt-3 border-t border-dark-100 dark:border-dark-700 first:border-0 first:pt-0 flex items-start justify-between gap-3">
+                  <div className="space-y-1 text-sm">
+                    <p className="font-semibold text-dark-900 dark:text-white">
+                      {item.order_index}. {item.question_text}
+                    </p>
+                    <p className="text-xs text-dark-600 dark:text-dark-300">
+                      A: {item.option_a} • B: {item.option_b} • C: {item.option_c} • D: {item.option_d} •{' '}
+                      <span className="font-bold text-nacos-emerald">Ans: {item.answer}</span>
+                    </p>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button type="button" onClick={() => editQuestion(item)} className="text-xs text-nacos-emerald hover:underline">
+                      Edit
+                    </button>
+                    <button type="button" onClick={() => removeQuestion(item)} className="text-xs text-red-500 hover:underline">
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </>
       )}
     </div>
