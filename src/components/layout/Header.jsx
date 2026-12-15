@@ -73,8 +73,7 @@ export default function Header() {
               <Bell className="w-5 h-5" />
             </Link>
           )}
-          <ThemeToggle />
-          <div className="hidden xl:flex items-center gap-2 whitespace-nowrap">
+                    <div className="hidden xl:flex items-center gap-2 whitespace-nowrap">
             {user ? (
               <>
                 <Link to={homePath} className="btn-primary !px-4 !py-2 text-sm">
@@ -92,8 +91,8 @@ export default function Header() {
                 <Link to="/login" className="btn-primary !px-4 !py-2 text-sm">
                   Sign in
                 </Link>
-                <Link to="/academy/apply" className="btn-gold !px-4 !py-2 text-sm">
-                  Apply to Academy
+                <Link to="/student/register" className="btn-gold !px-4 !py-2 text-sm">
+                  Student Registration
                 </Link>
               </>
             )}
@@ -154,13 +153,6 @@ export default function Header() {
                     onClick={closeMenu}
                   >
                     Student Registration
-                  </Link>
-                  <Link
-                    to="/academy/apply"
-                    className="block w-full py-3 bg-nacos-gold text-white text-center rounded-xl font-semibold"
-                    onClick={closeMenu}
-                  >
-                    Apply to Academy
                   </Link>
                 </>
               )}

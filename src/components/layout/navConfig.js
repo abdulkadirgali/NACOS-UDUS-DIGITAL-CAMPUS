@@ -23,8 +23,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-
-
 export const publicLinks = [
   { path: '/', label: 'Home' },
   { path: '/about', label: 'About' },
@@ -33,11 +31,9 @@ export const publicLinks = [
   { path: '/events', label: 'Events' },
   { path: '/executives', label: 'Executives' },
   { path: '/showcase', label: 'Showcase' },
-  { path: '/verify', label: 'Verify Cert' },
+  // { path: '/verify', label: 'Verify Cert' },
 ];
 
-
-// `mobile: true` items appear in the bottom bar; the rest go in the "More" sheet.
 export function getNavSections(rbac) {
   const sections = [];
 
@@ -52,6 +48,7 @@ export function getNavSections(rbac) {
         { path: '/cbt', label: 'CBT Practice', icon: Laptop, mobile: true },
         { path: '/complaints', label: 'Complaints', icon: MessageCircle },
         { path: '/resources', label: 'Resource Centre', icon: BookOpen },
+        { path: '/showcase', label: 'Showcase', icon: Sparkles },
       ],
     });
   }
@@ -67,8 +64,8 @@ export function getNavSections(rbac) {
       ],
     });
   }
-
-    if (rbac.canAccessAcademy) {
+  /* Academy hidden for now — re-enable when ready
+  if (rbac.canAccessAcademy) {
     sections.push({
       title: 'NACOS Academy',
       items: [
@@ -79,7 +76,7 @@ export function getNavSections(rbac) {
       ],
     });
   }
-
+  */
 
   const admin = [];
   if (rbac.canVerifyStudents) {
@@ -87,8 +84,8 @@ export function getNavSections(rbac) {
     admin.push({ path: '/admin/student-roster', label: 'Student Roster', icon: Users });
     admin.push({ path: '/admin/academic-promotion', label: 'Academic Promotion', icon: GraduationCap });
     admin.push({ path: '/admin/cbt', label: 'Manage CBT', icon: Laptop });
-    admin.push({ path: '/admin/academy', label: 'Manage Academy', icon: GraduationCap });
-    admin.push({ path: '/admin/review-outsiders', label: 'Review Outsiders', icon: ShieldAlert });
+    admin.push({ path: '/admin/academy', label: 'Manage Showcase', icon: Sparkles });
+    // admin.push({ path: '/admin/review-outsiders', label: 'Review Outsiders', icon: ShieldAlert });
   }
   if (rbac.canReviewStudentVerifications) {
     admin.push({ path: '/admin/verify-students', label: 'Verify Students', icon: ShieldCheck });

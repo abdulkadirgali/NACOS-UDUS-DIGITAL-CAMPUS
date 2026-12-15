@@ -4,11 +4,11 @@ import { ArrowRight } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 export const DEFAULT_HOMEPAGE_BLOCKS = [
-  { id: 'hero', type: 'hero', visible: true, kicker: 'NACOS UDUS / Digital campus', title: 'Your campus, in one place.', text: 'Timetables, class materials, practice exams and Academy courses for the NACOS UDUS community.', primary_label: 'Join the student portal', primary_url: '/student/register', secondary_label: 'Apply to the Academy', secondary_url: '/academy/apply', signin_label: 'Already registered? Sign in' },
+  { id: 'hero', type: 'hero', visible: true, kicker: 'NACOS UDUS / Digital campus', title: 'Your campus, in one place.', text: 'Timetables, class materials, practice exams and Academy courses for the NACOS UDUS community.', primary_label: 'Join the student portal', primary_url: '/student/register', secondary_label: 'Sign in', secondary_url: '/login', signin_label: 'Already registered? Sign in' },
   { id: 'community', type: 'text', visible: true, kicker: 'For our community', title: 'Built for students of computing at UDUS.', text: 'Computer Science, Software Engineering and Cybersecurity.' },
   { id: 'links', type: 'links', visible: true, kicker: 'What you can do', title: 'Made for campus life.', text: '' },
   { id: 'student', type: 'link', visible: true, kicker: '01', title: 'Student portal', text: 'Find your timetable, class links and course materials.', url: '/student/register' },
-  { id: 'academy', type: 'link', visible: true, kicker: '02', title: 'NACOS Academy', text: 'Apply for courses and follow your learning progress.', url: '/academy/apply' },
+  { id: 'academy', type: 'link', visible: true, kicker: '02', title: 'NACOS Academy', text: 'Apply for courses and follow your learning progress.', url: '/student/register' },
   { id: 'cbt', type: 'link', visible: true, kicker: '03', title: 'CBT practice', text: 'Practise departmental and GST questions online.', url: '/cbt' },
   { id: 'executives', type: 'executives', visible: true, kicker: 'NACOS UDUS', title: 'Meet the executives', text: '', link_label: 'Executive directory' },
   { id: 'announcements', type: 'announcements', visible: true, kicker: 'From NACOS UDUS', title: 'Latest announcements', text: '', link_label: 'View all' },
