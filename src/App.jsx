@@ -20,6 +20,8 @@ const Announcements = React.lazy(() => import('./pages/public/Announcements'));
 const Events = React.lazy(() => import('./pages/public/Events'));
 const ExecutiveDirectory = React.lazy(() => import('./pages/public/ExecutiveDirectory'));
 const VerifyCertificate = React.lazy(() => import('./pages/public/VerifyCertificate'));
+const Showcase = React.lazy(() => import('./pages/public/Showcase'));
+
 
 const StudentRegister = React.lazy(() => import('./pages/student/Register'));
 const StudentLogin = React.lazy(() => import('./pages/student/Login'));
@@ -81,6 +83,9 @@ function App() {
           <Route path="/executives" element={<ExecutiveDirectory />} />
           <Route path="/verify" element={<VerifyCertificate />} />
           <Route path="/verify/:code" element={<VerifyCertificate />} />
+          <Route path="/showcase" element={<Showcase />} />
+
+
 
           <Route path="/student/register" element={<StudentRegister />} />
           <Route path="/student/login" element={<StudentLogin />} />

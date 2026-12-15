@@ -20,7 +20,12 @@ import {
   UserCog,
   UsersRound,
   Upload,
+  UserCog,
+  UsersRound,
+  Upload,
+  Sparkles,
 } from 'lucide-react';
+
 
 export const publicLinks = [
   { path: '/', label: 'Home' },
@@ -29,8 +34,10 @@ export const publicLinks = [
   { path: '/announcements', label: 'Announcements' },
   { path: '/events', label: 'Events' },
   { path: '/executives', label: 'Executives' },
+  { path: '/showcase', label: 'Showcase' },
   { path: '/verify', label: 'Verify Cert' },
 ];
+
 
 // `mobile: true` items appear in the bottom bar; the rest go in the "More" sheet.
 export function getNavSections(rbac) {
@@ -63,16 +70,18 @@ export function getNavSections(rbac) {
     });
   }
 
-  if (rbac.canAccessAcademy) {
+    if (rbac.canAccessAcademy) {
     sections.push({
       title: 'NACOS Academy',
       items: [
         { path: '/academy/courses', label: 'Courses', icon: GraduationCap, mobile: true },
+        { path: '/showcase', label: 'Showcase', icon: Sparkles },
         { path: '/academy/leaderboard', label: 'Leaderboard', icon: Trophy },
         { path: '/academy/certificates', label: 'Certificates', icon: Award },
       ],
     });
   }
+
 
   const admin = [];
   if (rbac.canVerifyStudents) {

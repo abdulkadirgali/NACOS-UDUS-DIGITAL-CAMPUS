@@ -5,9 +5,10 @@ import ReactMarkdown from 'react-markdown';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import Alert from '../../components/common/Alert';
+import ProjectSubmissionBox from '../../components/academy/ProjectSubmissionBox';
 
 const markdownStyles =
-  'text-dark-600 dark:text-dark-300 text-sm space-y-2 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:font-semibold [&_h2]:text-base [&_a]:text-nacos-emerald [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:font-mono [&_code]:text-xs [&_pre]:overflow-x-auto';
+  'text-dark-600 dark:text-dark-300 text-sm space-y-2 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:font-semibold [&_h2]:text-base [&_a]:text-nacos-emerald [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_code]:font-mono [&_code]:text-xs [&_pre]:overflow-x-auto';
 
 const safeUrl = (url) => (/^https?:\/\//i.test(url || '') ? url : null);
 
@@ -133,9 +134,7 @@ export default function CourseDetail() {
                 type="button"
                 disabled={!unlocked}
                 onClick={() => setCurrentModule(mod)}
-                className={`card p-4 w-full text-left ${unlocked ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'} ${
-                  currentModule?.id === mod.id ? 'ring-2 ring-nacos-emerald' : ''
-                }`}
+                className={`card p-4 w-full text-left ${unlocked ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'} ${currentModule?.id === mod.id ? 'ring-2 ring-nacos-emerald' : ''}`}
               >
                 <div className="flex justify-between items-start mb-2 gap-2">
                   <h3 className="font-semibold text-dark-900 dark:text-white">
@@ -176,6 +175,7 @@ export default function CourseDetail() {
               <span className="text-sm text-dark-600 dark:text-dark-300">Markdown lessons</span>
             </div>
           </div>
+
           {currentModule && (
             <div className="pt-4 border-t border-dark-100 dark:border-dark-700 space-y-3">
               <h4 className="font-semibold text-dark-900 dark:text-white">{currentModule.title}</h4>
@@ -193,9 +193,21 @@ export default function CourseDetail() {
                 </a>
               )}
               {!completed.has(currentModule.id) && (
-                <button onClick={() => markComplete(currentModule)} disabled={saving} className="btn-primary w-full !py-2 text-sm disabled:opacity-60">
-                  {saving ? 'Saving...' : 'Mark as complete'}
-                </button>
+                currentModule.requires_project ? (
+                  <ProjectSubmissionBox
+                    enrollmentId={enrollment.id}
+                    moduleId={currentModule.id}
+                    onApproved={(modId) => setCompleted((prev) => new Set(prev).add(modId))}
+                  />
+                ) : (
+                  <button
+                    onClick={() => markComplete(currentModule)}
+                    disabled={saving}
+                    className="btn-primary w-full !py-2 text-sm disabled:opacity-60"
+                  >
+                    {saving ? 'Saving...' : 'Mark as complete'}
+                  </button>
+                )
               )}
             </div>
           )}
