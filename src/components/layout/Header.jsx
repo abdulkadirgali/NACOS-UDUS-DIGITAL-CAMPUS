@@ -107,6 +107,8 @@ export default function Header() {
           </button>
         </div>
       </div>
+      <ThemeToggle />
+
 
       {mobileMenuOpen && (
         <div className="xl:hidden bg-white dark:bg-dark-900 border-b border-dark-100 dark:border-dark-700 max-h-[calc(100vh-4rem)] overflow-y-auto">
