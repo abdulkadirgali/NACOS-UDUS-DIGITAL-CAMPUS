@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { CheckCircle, XCircle, ExternalLink, Star } from 'lucide-react';
+import { CheckCircle, XCircle, ExternalLink, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import Alert from '../common/Alert';
@@ -29,7 +29,9 @@ export default function AdminSubmissionReview() {
     }
 
     const rows = data || [];
-    const userIds = [...new Set(rows.map((r) => r.enrollments?.user_id).filter(Boolean))];
+    const userIds = [
+      ...new Set(rows.map((r) => r.user_id || r.enrollments?.user_id).filter(Boolean)),
+    ];
     let profileMap = {};
 
     if (userIds.length > 0) {
@@ -46,7 +48,7 @@ export default function AdminSubmissionReview() {
     setSubmissions(
       rows.map((r) => ({
         ...r,
-        studentProfile: profileMap[r.enrollments?.user_id] || null,
+        studentProfile: profileMap[r.user_id || r.enrollments?.user_id] || null,
       }))
     );
     setLoading(false);
@@ -72,16 +74,23 @@ export default function AdminSubmissionReview() {
       .eq('id', sub.id);
 
     if (updateError) return setError(updateError.message);
-    setSuccess(`Submission marked as ${status}.`);
+    setSuccess(
+      status === 'approved'
+        ? 'Approved and published to public Showcase!'
+        : 'Submission rejected / removed from public Showcase.'
+    );
     loadSubmissions();
   };
-  const toggleFeatured = async (sub) => {
-    const { error: updateError } = await supabase
+  const handleDelete = async (id) => {
+    setError('');
+    setSuccess('');
+    const { error: delError } = await supabase
       .from('project_submissions')
-      .update({ is_featured: !sub.is_featured })
-      .eq('id', sub.id);
+      .delete()
+      .eq('id', id);
 
-    if (updateError) return setError(updateError.message);
+    if (delError) return setError(delError.message);
+    setSuccess('Project permanently removed.');
     loadSubmissions();
   };
 
@@ -96,12 +105,17 @@ export default function AdminSubmissionReview() {
 
       {submissions.length === 0 ? (
         <div className="card p-8 text-center text-dark-500">
-          No capstone project submissions yet.
+          No project submissions yet.
         </div>
       ) : (
         submissions.map((sub) => {
           const student = sub.studentProfile;
           const mod = sub.modules;
+          const title = sub.project_title || mod?.title || 'Student Project';
+          const subtitle = sub.project_track
+            ? `Showcase Submission • ${sub.project_track}`
+            : `${mod?.courses?.title} • Week ${mod?.week_number}`;
+
           const badge =
             sub.status === 'approved'
               ? 'bg-nacos-emerald/15 text-nacos-emerald'
@@ -114,35 +128,24 @@ export default function AdminSubmissionReview() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-dark-900 dark:text-white">
-                      {student?.full_name || 'Student'}
-                    </h3>
-                    {student?.level && (
-                      <span className="text-xs font-mono text-dark-500">({student.level})</span>
-                    )}
+                    <h3 className="font-semibold text-dark-900 dark:text-white">{title}</h3>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${badge}`}>
                       {sub.status}
                     </span>
                   </div>
                   <p className="text-xs text-dark-500 mt-0.5">
-                    {mod?.courses?.title} • Week {mod?.week_number}: {mod?.title}
+                    By {student?.full_name || 'Student'} {student?.level ? `(${student.level})` : ''} • {subtitle}
                   </p>
                 </div>
 
-                {sub.status === 'approved' && (
-                  <button
-                    type="button"
-                    onClick={() => toggleFeatured(sub)}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition ${
-                      sub.is_featured
-                        ? 'border-nacos-gold bg-nacos-gold/15 text-nacos-gold'
-                        : 'border-dark-200 dark:border-dark-700 text-dark-500'
-                    }`}
-                  >
-                    <Star className="w-3.5 h-3.5" />
-                    {sub.is_featured ? 'Featured on Showcase' : 'Feature on Showcase'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => handleDelete(sub.id)}
+                  className="p-1.5 text-red-500 hover:bg-red-500/10 rounded"
+                  title="Delete permanently"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
 
               <a
@@ -168,20 +171,24 @@ export default function AdminSubmissionReview() {
                   onChange={(e) => setFeedbackMap({ ...feedbackMap, [sub.id]: e.target.value })}
                   className="input flex-1 text-xs"
                 />
-                <button
-                  type="button"
-                  onClick={() => handleReview(sub, 'approved')}
-                  className="px-3 py-2 rounded-lg bg-nacos-emerald text-white text-xs font-medium inline-flex items-center gap-1 hover:opacity-90"
-                >
-                  <CheckCircle className="w-3.5 h-3.5" /> Approve
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleReview(sub, 'rejected')}
-                  className="px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1 hover:opacity-90"
-                >
-                  <XCircle className="w-3.5 h-3.5" /> Reject
-                </button>
+                {sub.status !== 'approved' && (
+                  <button
+                    type="button"
+                    onClick={() => handleReview(sub, 'approved')}
+                    className="px-3 py-2 rounded-lg bg-nacos-emerald text-white text-xs font-medium inline-flex items-center gap-1 hover:opacity-90"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" /> Accept & Publish
+                  </button>
+                )}
+                {sub.status !== 'rejected' && (
+                  <button
+                    type="button"
+                    onClick={() => handleReview(sub, 'rejected')}
+                    className="px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1 hover:opacity-90"
+                  >
+                    <XCircle className="w-3.5 h-3.5" /> {sub.status === 'approved' ? 'Remove from Showcase' : 'Deny'}
+                  </button>
+                )}
               </div>
             </div>
           );
