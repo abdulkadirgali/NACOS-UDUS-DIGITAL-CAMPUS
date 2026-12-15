@@ -20,11 +20,9 @@ import {
   UserCog,
   UsersRound,
   Upload,
-  UserCog,
-  UsersRound,
-  Upload,
   Sparkles,
 } from 'lucide-react';
+
 
 
 export const publicLinks = [
