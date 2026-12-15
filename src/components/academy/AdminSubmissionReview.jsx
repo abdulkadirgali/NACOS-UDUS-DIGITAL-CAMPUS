@@ -18,15 +18,37 @@ export default function AdminSubmissionReview() {
       .select(`
         *,
         modules ( title, week_number, courses ( title, track ) ),
-        enrollments ( profiles ( full_name, email, level ) )
+        enrollments ( user_id )
       `)
       .order('submitted_at', { ascending: false });
 
     if (fetchError) {
       setError(fetchError.message);
-    } else {
-      setSubmissions(data || []);
+      setLoading(false);
+      return;
     }
+
+    const rows = data || [];
+    const userIds = [...new Set(rows.map((r) => r.enrollments?.user_id).filter(Boolean))];
+    let profileMap = {};
+
+    if (userIds.length > 0) {
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, level')
+        .in('id', userIds);
+
+      for (const p of profs || []) {
+        profileMap[p.id] = p;
+      }
+    }
+
+    setSubmissions(
+      rows.map((r) => ({
+        ...r,
+        studentProfile: profileMap[r.enrollments?.user_id] || null,
+      }))
+    );
     setLoading(false);
   }, []);
 
@@ -49,24 +71,17 @@ export default function AdminSubmissionReview() {
       })
       .eq('id', sub.id);
 
-    if (updateError) {
-      setError(updateError.message);
-      return;
-    }
+    if (updateError) return setError(updateError.message);
     setSuccess(`Submission marked as ${status}.`);
     loadSubmissions();
   };
-
   const toggleFeatured = async (sub) => {
     const { error: updateError } = await supabase
       .from('project_submissions')
       .update({ is_featured: !sub.is_featured })
       .eq('id', sub.id);
 
-    if (updateError) {
-      setError(updateError.message);
-      return;
-    }
+    if (updateError) return setError(updateError.message);
     loadSubmissions();
   };
 
@@ -85,7 +100,7 @@ export default function AdminSubmissionReview() {
         </div>
       ) : (
         submissions.map((sub) => {
-          const student = sub.enrollments?.profiles;
+          const student = sub.studentProfile;
           const mod = sub.modules;
           const badge =
             sub.status === 'approved'

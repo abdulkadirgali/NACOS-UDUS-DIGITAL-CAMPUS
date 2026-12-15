@@ -32,10 +32,7 @@ export default function AdminCourseManager() {
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (fetchError) {
-      setError(fetchError.message);
-      return;
-    }
+    if (fetchError) return setError(fetchError.message);
     setCourses(data || []);
     if (data?.length && !selectedCourseId) setSelectedCourseId(data[0].id);
   }, [selectedCourseId]);
@@ -71,7 +68,9 @@ export default function AdminCourseManager() {
     const { data, error: insertError } = await supabase
       .from('courses')
       .insert({
-        ...courseForm,
+        title: courseForm.title.trim(),
+        track: courseForm.track.trim(),
+        description: courseForm.description.trim() || null,
         duration_weeks: Number(courseForm.duration_weeks) || 4,
         created_by: user?.id,
       })
@@ -85,7 +84,6 @@ export default function AdminCourseManager() {
     await loadCourses();
     if (data?.id) setSelectedCourseId(data.id);
   };
-
   const toggleCourseActive = async (course) => {
     const { error: updateError } = await supabase
       .from('courses')
@@ -103,10 +101,14 @@ export default function AdminCourseManager() {
     setSuccess('');
 
     const { error: insertError } = await supabase.from('modules').insert({
-      ...moduleForm,
       course_id: selectedCourseId,
       week_number: Number(moduleForm.week_number) || 1,
       unlock_order: Number(moduleForm.unlock_order) || 1,
+      title: moduleForm.title.trim(),
+      content_markdown: moduleForm.content_markdown.trim() || null,
+      youtube_url: moduleForm.youtube_url.trim() || null,
+      drive_link: moduleForm.drive_link.trim() || null,
+      requires_project: Boolean(moduleForm.requires_project),
     });
 
     setSaving(false);
@@ -121,6 +123,7 @@ export default function AdminCourseManager() {
     if (delError) return setError(delError.message);
     loadModules(selectedCourseId);
   };
+
   return (
     <div className="space-y-4">
       <Alert type="error">{error}</Alert>
@@ -169,7 +172,6 @@ export default function AdminCourseManager() {
               {saving ? 'Creating...' : 'Create Course'}
             </button>
           </form>
-
           <div className="card p-5 space-y-2">
             <h2 className="font-semibold text-dark-900 dark:text-white mb-2">Existing Courses</h2>
             {courses.map((c) => (
